@@ -37,6 +37,15 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
+import com.example.scamguard.asr.AsrSessionManager
+import com.example.scamguard.asr.CallAsrPipeline
+import com.example.scamguard.asr.CaptureTier
+import com.example.scamguard.asr.SherpaAsrEngine
+import com.example.scamguard.asr.StubNlpConsumer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -72,6 +81,10 @@ class ScamGuardInCallService : InCallService() {
         var isMainActivityVisible: Boolean = false
             private set
 
+        @Volatile
+        var isInCallActivityVisible: Boolean = false
+            private set
+
         var isSpeakerOn: Boolean = false
             private set
 
@@ -93,6 +106,14 @@ class ScamGuardInCallService : InCallService() {
         private var currentRecordingPhone: String = ""
         private var currentRecordingCallerName: String = ""
 
+        // AI Threat & Live Transcripter Integration Hooks
+        var latestThreatResult: ThreatAnalysisResult? = null
+            private set
+
+        var onAiThreatUpdate: ((ThreatAnalysisResult) -> Unit)? = null
+
+        var onMainCallBannerUpdate: ((hasLiveCall: Boolean) -> Unit)? = null
+
         var onCallUiUpdate: ((
             state: Int,
             phoneNumber: String,
@@ -110,9 +131,17 @@ class ScamGuardInCallService : InCallService() {
 
         fun getCallCount(): Int = trackedCalls.size
 
+        fun hasLiveCall(): Boolean {
+            return trackedCalls.any { it.details.state != Call.STATE_DISCONNECTED }
+        }
+
         fun setMainActivityVisibility(visible: Boolean) {
-            val changed = (isMainActivityVisible != visible)
             isMainActivityVisible = visible
+        }
+
+        fun setInCallActivityVisibility(visible: Boolean) {
+            val changed = (isInCallActivityVisible != visible)
+            isInCallActivityVisible = visible
             if (changed) {
                 instance?.refreshCurrentCallPresentation()
             }
@@ -408,6 +437,9 @@ class ScamGuardInCallService : InCallService() {
                 return
             }
 
+            // Pause live ASR while hardware call recorder uses the audio source
+            instance?.stopCallAsr()
+
             val rawNumber = active.details?.handle?.schemeSpecificPart ?: "Unknown"
             val contactName = getContactName(context, rawNumber) ?: rawNumber
             val cleanNumber = rawNumber.filter { it.isLetterOrDigit() }.ifBlank { "Unknown" }
@@ -466,6 +498,12 @@ class ScamGuardInCallService : InCallService() {
                 onResult(true, "Recording started. Audio will be saved to Recents → Recordings.")
             } else {
                 if (tempFile.exists()) tempFile.delete()
+                // Resume live ASR if call recording failed to start
+                instance?.currentCallOrNull()?.let { activeCall ->
+                    if (activeCall.details.state == Call.STATE_ACTIVE) {
+                        instance?.startCallAsr(activeCall)
+                    }
+                }
                 onResult(
                     false,
                     "Call recording is restricted by this device/OS during cellular calls ($lastError)."
@@ -539,6 +577,11 @@ class ScamGuardInCallService : InCallService() {
                 onResult?.invoke(false, "Recording file could not be created.")
             }
 
+            // Resume live ASR if the call is still active
+            if (appCtx != null && currentCall?.details?.state == Call.STATE_ACTIVE) {
+                currentCall?.let { instance?.startCallAsr(it) }
+            }
+
             instance?.refreshCurrentCallPresentation()
         }
 
@@ -608,6 +651,86 @@ class ScamGuardInCallService : InCallService() {
         }
     }
 
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val asrEngine by lazy { SherpaAsrEngine(applicationContext.assets) }
+    private val nlpConsumer by lazy { StubNlpConsumer() }
+    private val callAsrPipeline by lazy {
+        CallAsrPipeline(
+            context = applicationContext,
+            scope = serviceScope,
+            asrEngine = asrEngine,
+            nlpConsumer = nlpConsumer,
+            onActiveTierResolved = { resolvedTier ->
+                callAudioState?.let { updateEarpieceWarning(it, resolvedTier) }
+            }
+        )
+    }
+    private var currentAsrCallId: String? = null
+    @Volatile
+    private var isStartingAsr: Boolean = false
+
+    private fun currentCallOrNull(): Call? = currentCall
+
+    private fun resolveCallId(call: Call): String {
+        val number = call.details?.handle?.schemeSpecificPart.orEmpty().ifBlank { "unknown" }
+        val createdMs = callAddedTimestamps[call] ?: System.currentTimeMillis()
+        return "${number}_$createdMs"
+    }
+
+    private fun startCallAsr(call: Call) {
+        val hasMicPerm = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!hasMicPerm) {
+            AsrSessionManager.setRunning(false, statusMessage = "Mic permission required")
+            AsrSessionManager.setEarpieceWarning("Grant Microphone permission to enable live ASR.")
+            return
+        }
+
+        val callId = resolveCallId(call)
+        currentAsrCallId = callId
+        val selectedTier = callAsrPipeline.selectBestTier()
+
+        // Promote foreground service to microphone type BEFORE AudioRecord.startRecording() (Android 14+).
+        isStartingAsr = true
+        try {
+            callAudioState?.let { updateEarpieceWarning(it, selectedTier) }
+            refreshCurrentCallPresentation()
+            callAsrPipeline.start(callId, selectedTier)
+        } finally {
+            isStartingAsr = false
+        }
+    }
+
+    private fun stopCallAsr(callIdOverride: String? = null) {
+        isStartingAsr = false
+        val callId = callIdOverride ?: currentAsrCallId.orEmpty()
+        currentAsrCallId = null
+        callAsrPipeline.stop(callId)
+    }
+
+    private fun updateEarpieceWarning(
+        audioState: CallAudioState,
+        activeTier: CaptureTier? = callAsrPipeline.activeTier
+    ) {
+        val isShizukuActive = activeTier == CaptureTier.SHIZUKU_DOWNLINK
+        when {
+            isShizukuActive || audioState.route == CallAudioState.ROUTE_SPEAKER -> {
+                AsrSessionManager.setEarpieceWarning(null)
+            }
+            audioState.route == CallAudioState.ROUTE_EARPIECE -> {
+                AsrSessionManager.setEarpieceWarning(
+                    "Earpiece mode: turn on Speaker or enable Shizuku Helper for caller audio."
+                )
+            }
+            else -> {
+                AsrSessionManager.setEarpieceWarning(null)
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -642,6 +765,9 @@ class ScamGuardInCallService : InCallService() {
         currentCall = selectPrimaryCall()
         if (call.details.state == Call.STATE_ACTIVE) {
             recordCallConnectTimeIfNeeded(call)
+            if (!isRecordingCall) {
+                startCallAsr(call)
+            }
         }
 
         callAudioState?.let { syncAudioStateFromSystem(it) }
@@ -650,8 +776,7 @@ class ScamGuardInCallService : InCallService() {
 
         if (!isIncoming) {
             launchInCallScreen(wakeScreen = false)
-        } else if (isDeviceLockedOrScreenOff() || isMainActivityVisible) {
-            isMainActivityVisible = true
+        } else if (isDeviceLockedOrScreenOff() || isInCallActivityVisible || isMainActivityVisible) {
             launchInCallScreen(wakeScreen = true)
         }
 
@@ -677,6 +802,9 @@ class ScamGuardInCallService : InCallService() {
             }
         }
 
+        stopCallAsr(resolveCallId(call))
+        latestThreatResult = null
+
         if (isRecordingCall) {
             stopCallRecording(this)
         }
@@ -692,12 +820,18 @@ class ScamGuardInCallService : InCallService() {
         super.onCallAudioStateChanged(audioState)
         if (audioState != null) {
             syncAudioStateFromSystem(audioState)
+            if (callAsrPipeline.isRunning()) {
+                updateEarpieceWarning(audioState)
+            }
             refreshCurrentCallPresentation()
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        callAsrPipeline.shutdownNow(currentAsrCallId.orEmpty())
+        currentAsrCallId = null
+        serviceScope.cancel()
         if (isRecordingCall) {
             stopCallRecording(this)
         }
@@ -743,7 +877,13 @@ class ScamGuardInCallService : InCallService() {
 
             if (state == Call.STATE_ACTIVE) {
                 recordCallConnectTimeIfNeeded(call)
+                // Start offline Sherpa-ONNX streaming ASR
+                if (!isRecordingCall) {
+                    startCallAsr(call)
+                }
             } else if (state == Call.STATE_DISCONNECTED && trackedCalls.isEmpty()) {
+                stopCallAsr(resolveCallId(call))
+                latestThreatResult = null
                 if (isRecordingCall) {
                     stopCallRecording(this@ScamGuardInCallService)
                 }
@@ -762,7 +902,6 @@ class ScamGuardInCallService : InCallService() {
     private fun createCallNotificationChannels() {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
 
-        // Clean up legacy channels so Android Settings stays clean
         listOf(
             "scamguard_incoming_calls_v2",
             "scamguard_ongoing_calls_v2",
@@ -783,7 +922,6 @@ class ScamGuardInCallService : InCallService() {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
-        // 1. Incoming Call Popup Channel: High importance for peeking over games (BGMI)
         val incomingPopupChannel = NotificationChannel(
             CHANNEL_ID_INCOMING_POPUP,
             "Incoming Call Popup",
@@ -797,9 +935,6 @@ class ScamGuardInCallService : InCallService() {
             setBypassDnd(true)
         }
 
-        // 2. Ongoing Call Top-of-Bar Channel:
-        // Uses IMPORTANCE_HIGH (with null sound & vibration) so Android's NotificationRankingManager
-        // pins it at the VERY TOP of the notification shade instead of the bottom "Silent" section!
         val ongoingTopChannel = NotificationChannel(
             CHANNEL_ID_ONGOING_TOP,
             "Ongoing Active Call",
@@ -893,12 +1028,11 @@ class ScamGuardInCallService : InCallService() {
         val resumePendingIntent = createActionPendingIntent(CallNotificationActionReceiver.ACTION_RESUME_CALL, 107)
 
         val isIncomingRinging = (state == Call.STATE_RINGING)
-        val showIncomingHeadsUpPopup = isIncomingRinging && !isMainActivityVisible
+        val showIncomingHeadsUpPopup = isIncomingRinging && !isInCallActivityVisible
         val channelId = if (showIncomingHeadsUpPopup) CHANNEL_ID_INCOMING_POPUP else CHANNEL_ID_ONGOING_TOP
 
         val isFirstAlertForCall = isIncomingRinging && (alertedIncomingCalls.putIfAbsent(call, true) == null)
 
-        // Ensure a valid recent timestamp is ALWAYS present so Android never sorts the call to the bottom
         val connectTimeMs = callConnectTimestamps[call] ?: 0L
         val effectiveWhenMs = when {
             connectTimeMs > 0L -> connectTimeMs
@@ -915,8 +1049,6 @@ class ScamGuardInCallService : InCallService() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
-            // Colorized Foreground Service + PRIORITY_MAX + sortKey "00" forces Android's
-            // NotificationComparator to pin this notification at the #1 top slot of the shade!
             .setColorized(true)
             .setColor(Color.parseColor(if (isKnownSpam) "#450A0A" else "#13233F"))
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -988,13 +1120,20 @@ class ScamGuardInCallService : InCallService() {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
 
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 var fgType = ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
                 val hasMicPerm = ContextCompat.checkSelfPermission(
                     this,
                     Manifest.permission.RECORD_AUDIO
                 ) == PackageManager.PERMISSION_GRANTED
-                if (isRecordingCall && hasMicPerm) {
+                val shouldUseMicType = hasMicPerm && (
+                    isRecordingCall ||
+                        isStartingAsr ||
+                        callAsrPipeline.isRunning() ||
+                        AsrSessionManager.state.value.isRunning ||
+                        state == Call.STATE_ACTIVE
+                    )
+                if (shouldUseMicType) {
                     fgType = fgType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                 }
                 startForeground(NOTIFICATION_ID_CALL, notification, fgType)
@@ -1002,9 +1141,22 @@ class ScamGuardInCallService : InCallService() {
                 startForeground(NOTIFICATION_ID_CALL, notification)
             }
         } catch (e: Exception) {
+            Log.w(TAG, "startForeground with mic type failed (${e.message}), retrying phoneCall only")
             try {
-                nm.notify(NOTIFICATION_ID_CALL, notification)
-            } catch (_: Exception) {}
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    startForeground(
+                        NOTIFICATION_ID_CALL,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+                    )
+                } else {
+                    startForeground(NOTIFICATION_ID_CALL, notification)
+                }
+            } catch (_: Exception) {
+                try {
+                    nm.notify(NOTIFICATION_ID_CALL, notification)
+                } catch (_: Exception) {}
+            }
         }
     }
 
@@ -1019,10 +1171,11 @@ class ScamGuardInCallService : InCallService() {
     }
 
     private fun createOpenCallScreenPendingIntent(): PendingIntent {
-        val intent = Intent(this, MainActivity::class.java).apply {
+        val intent = Intent(this, InCallActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_NO_USER_ACTION
             putExtra(EXTRA_OPEN_CALL_SCREEN, true)
         }
         return PendingIntent.getActivity(
@@ -1063,12 +1216,12 @@ class ScamGuardInCallService : InCallService() {
         }
 
         try {
-            val intent = Intent(this, MainActivity::class.java).apply {
+            val intent = Intent(this, InCallActivity::class.java).apply {
                 addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_SINGLE_TOP or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                            Intent.FLAG_ACTIVITY_NO_USER_ACTION
                 )
                 putExtra(EXTRA_OPEN_CALL_SCREEN, true)
             }
@@ -1135,6 +1288,8 @@ class ScamGuardInCallService : InCallService() {
             contactName = contactName,
             reputation = reputation
         )
+
+        onMainCallBannerUpdate?.invoke(hasLiveCall())
 
         onCallUiUpdate?.invoke(
             state,

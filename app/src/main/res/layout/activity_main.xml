@@ -16,7 +16,7 @@
         android:orientation="vertical"
         android:visibility="visible">
 
-        <!-- Banner Shown When Returning to Dialer During an Active Call -->
+        <!-- Banner Shown When Viewing Transcripter or Dialer During an Active Call -->
         <LinearLayout
             android:id="@+id/bannerReturnToCall"
             android:layout_width="match_parent"
@@ -31,7 +31,7 @@
                 android:id="@+id/tvReturnToCallText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Call in progress • Tap to return to call screen"
+                android:text="📞 Active call in progress • Tap to return to call controls"
                 android:textColor="#FFFFFF"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -141,9 +141,7 @@
                 android:paddingHorizontal="12dp"
                 android:visibility="gone">
 
-                <!-- ===================================================== -->
-                <!-- FAVORITES QUICK-ACCESS STRIP (TOP OF RECENTS & CONTACTS) -->
-                <!-- ===================================================== -->
+                <!-- FAVORITES QUICK-ACCESS STRIP -->
                 <LinearLayout
                     android:id="@+id/layoutFavoritesStripSection"
                     android:layout_width="match_parent"
@@ -197,10 +195,7 @@
                     </HorizontalScrollView>
                 </LinearLayout>
 
-                <!-- ===================================================== -->
-                <!-- RECENT CALL FILTER CHIPS (EXACT ORDER)                -->
-                <!-- All | Missed | Contacts | Non-Spam | Spam | Recordings -->
-                <!-- ===================================================== -->
+                <!-- RECENT CALL FILTER CHIPS -->
                 <HorizontalScrollView
                     android:id="@+id/scrollRecentsFilters"
                     android:layout_width="match_parent"
@@ -473,7 +468,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- TAB VIEW C: SCAMGUARD SHIELD HUB (Truecaller Community DB) -->
+            <!-- TAB VIEW C: SCAMGUARD SHIELD HUB (Tab 4) -->
             <LinearLayout
                 android:id="@+id/layoutShieldContainer"
                 android:layout_width="match_parent"
@@ -540,18 +535,275 @@
                     android:dividerHeight="6dp" />
             </LinearLayout>
 
+            <!-- ========================================================= -->
+            <!-- TAB VIEW D: LIVE CALL TRANSCRIPTER CONSOLE (NEW TAB 5)    -->
+            <!-- ========================================================= -->
+            <LinearLayout
+                android:id="@+id/layoutTranscripterContainer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="8dp"
+                android:visibility="gone">
+
+                <!-- Header Row -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Live Call Transcripter"
+                            android:textColor="#F8FAFC"
+                            android:textSize="18.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvTranscripterCallState"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="⚪ Standby • Starts automatically on incoming call answer"
+                            android:textColor="#38BDF8"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/btnClearTranscripts"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="Clear"
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- ScamGuard Offline ASR Diagnostics & Mic Self-Test Card -->
+                <LinearLayout
+                    android:id="@+id/cardAsrDiagnostics"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Sherpa-ONNX ASR Diagnostics"
+                            android:textColor="#F8FAFC"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvShizukuStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="3dp"
+                            android:text="Shizuku: Not Running"
+                            android:textColor="#FDE047"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/btnRequestShizukuPermission"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="6dp"
+                            android:gravity="center"
+                            android:paddingHorizontal="10dp"
+                            android:text="Grant Shizuku"
+                            android:textColor="#FFFFFF"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/btnToggleAsrSelfTest"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:paddingHorizontal="10dp"
+                            android:text="Start ASR Mic Test"
+                            android:textColor="#0B0F17"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvAsrSelfTestStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Status: Idle • Ready to test offline Zipformer 20M"
+                        android:textColor="#94A3B8"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/tvAsrSelfTestTranscript"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:maxLines="3"
+                        android:ellipsize="start"
+                        android:text="Tap Start ASR Mic Test and speak English to verify offline transcription."
+                        android:textColor="#E2E8F0"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Filter & Language Control Bar -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:id="@+id/btnTranscripterLang"
+                        android:layout_width="0dp"
+                        android:layout_height="34dp"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="6dp"
+                        android:gravity="center"
+                        android:paddingHorizontal="10dp"
+                        android:text="🌐 Lang: English (en-IN) ▾"
+                        android:textColor="#A8C7FA"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/btnTranscripterMode"
+                        android:layout_width="0dp"
+                        android:layout_height="34dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="6dp"
+                        android:gravity="center"
+                        android:paddingHorizontal="10dp"
+                        android:text="🎯 Caller-Only Gate: ON"
+                        android:textColor="#4ADE80"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Zero-Latency (<100ms) Live Incoming Caller Streaming Box -->
+                <LinearLayout
+                    android:id="@+id/cardLiveStreamingBubble"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="⚡ INCOMING CALLER LIVE STREAM (&lt;100ms)"
+                            android:letterSpacing="0.05"
+                            android:textColor="#60A5FA"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvVoiceGateBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="Your Mic Ignored ✓"
+                            android:textColor="#86EFAC"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvLivePartialStream"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minLines="2"
+                        android:text="Listening for incoming caller's voice..."
+                        android:textColor="#F8FAFC"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="6dp"
+                    android:text="INCOMING CALLER TRANSCRIPT LOG"
+                    android:letterSpacing="0.06"
+                    android:textColor="#8E9BAE"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <ListView
+                    android:id="@+id/listTranscripterLines"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:divider="@android:color/transparent"
+                    android:dividerHeight="8dp"
+                    android:clipToPadding="false"
+                    android:paddingBottom="12dp" />
+            </LinearLayout>
+
         </FrameLayout>
 
-        <!-- 3. Material 3 Bottom Navigation Bar with Pill Indicators -->
+        <!-- ========================================================= -->
+        <!-- 3. Material 3 Bottom Navigation Bar (5 Tabs)              -->
+        <!-- Keypad | Recents | Contacts | Scam ID | Transcripter      -->
+        <!-- ========================================================= -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="68dp"
             android:background="#111726"
             android:orientation="horizontal"
-            android:weightSum="4"
-            android:paddingHorizontal="8dp"
+            android:weightSum="5"
+            android:paddingHorizontal="4dp"
             android:gravity="center_vertical">
 
+            <!-- Tab 1: Keypad -->
             <LinearLayout
                 android:id="@+id/navTabKeypad"
                 android:layout_width="0dp"
@@ -562,11 +814,11 @@
 
                 <TextView
                     android:id="@+id/pillTabKeypad"
-                    android:layout_width="56dp"
-                    android:layout_height="30dp"
+                    android:layout_width="48dp"
+                    android:layout_height="28dp"
                     android:gravity="center"
                     android:text="🔢"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvTabKeypad"
@@ -575,10 +827,11 @@
                     android:layout_marginTop="3dp"
                     android:text="Keypad"
                     android:textColor="#F8FAFC"
-                    android:textSize="11.5sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Tab 2: Recents -->
             <LinearLayout
                 android:id="@+id/navTabRecents"
                 android:layout_width="0dp"
@@ -589,11 +842,11 @@
 
                 <TextView
                     android:id="@+id/pillTabRecents"
-                    android:layout_width="56dp"
-                    android:layout_height="30dp"
+                    android:layout_width="48dp"
+                    android:layout_height="28dp"
                     android:gravity="center"
                     android:text="🕒"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvTabRecents"
@@ -602,9 +855,10 @@
                     android:layout_marginTop="3dp"
                     android:text="Recents"
                     android:textColor="#8E9BAE"
-                    android:textSize="11.5sp" />
+                    android:textSize="10.5sp" />
             </LinearLayout>
 
+            <!-- Tab 3: Contacts -->
             <LinearLayout
                 android:id="@+id/navTabContacts"
                 android:layout_width="0dp"
@@ -615,11 +869,11 @@
 
                 <TextView
                     android:id="@+id/pillTabContacts"
-                    android:layout_width="56dp"
-                    android:layout_height="30dp"
+                    android:layout_width="48dp"
+                    android:layout_height="28dp"
                     android:gravity="center"
                     android:text="👤"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvTabContacts"
@@ -628,9 +882,10 @@
                     android:layout_marginTop="3dp"
                     android:text="Contacts"
                     android:textColor="#8E9BAE"
-                    android:textSize="11.5sp" />
+                    android:textSize="10.5sp" />
             </LinearLayout>
 
+            <!-- Tab 4: Scam ID -->
             <LinearLayout
                 android:id="@+id/navTabShield"
                 android:layout_width="0dp"
@@ -641,11 +896,11 @@
 
                 <TextView
                     android:id="@+id/pillTabShield"
-                    android:layout_width="56dp"
-                    android:layout_height="30dp"
+                    android:layout_width="48dp"
+                    android:layout_height="28dp"
                     android:gravity="center"
                     android:text="🛡️"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvTabShield"
@@ -654,433 +909,38 @@
                     android:layout_marginTop="3dp"
                     android:text="Scam ID"
                     android:textColor="#8E9BAE"
-                    android:textSize="11.5sp" />
+                    android:textSize="10.5sp" />
             </LinearLayout>
-        </LinearLayout>
-    </LinearLayout>
 
-
-    <!-- ========================================================= -->
-    <!-- SCREEN 2: GOOGLE DIALER-STYLE INCOMING & ACTIVE CALL UI   -->
-    <!-- ========================================================= -->
-    <LinearLayout
-        android:id="@+id/layoutActiveCallScreen"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#090D16"
-        android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingVertical="24dp"
-        android:gravity="center_horizontal"
-        android:visibility="gone">
-
-        <!-- Optional Caller Category / Spam Pill -->
-        <TextView
-            android:id="@+id/tvCallerBadge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="6dp"
-            android:text="Contact"
-            android:textColor="#93C5FD"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <!-- Large 96dp Circular Caller Avatar -->
-        <TextView
-            android:id="@+id/tvInCallAvatar"
-            android:layout_width="96dp"
-            android:layout_height="96dp"
-            android:layout_marginTop="24dp"
-            android:gravity="center"
-            android:text="A"
-            android:textColor="#FFFFFF"
-            android:textSize="38sp"
-            android:textStyle="bold" />
-
-        <!-- Caller Name or Number -->
-        <TextView
-            android:id="@+id/tvCallerName"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="Caller"
-            android:textColor="#F8FAFC"
-            android:textSize="30sp"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center" />
-
-        <!-- Secondary Phone Number / Info -->
-        <TextView
-            android:id="@+id/tvCallerNumber"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="+91 98765 43210"
-            android:textColor="#94A3B8"
-            android:textSize="17sp" />
-
-        <!-- Call Status / Chronometer Timer -->
-        <TextView
-            android:id="@+id/tvCallStatus"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="Incoming call"
-            android:textColor="#A8C7FA"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <!-- Active Call Recording Indicator Pill -->
-        <TextView
-            android:id="@+id/tvRecordingIndicator"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="6dp"
-            android:text="● Recording Call"
-            android:textColor="#FCA5A5"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <!-- Conference Merge Pill Button (Shown when 2 calls are active/held) -->
-        <TextView
-            android:id="@+id/btnMergeCalls"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginTop="12dp"
-            android:paddingHorizontal="18dp"
-            android:gravity="center"
-            android:text="Merge Calls into Conference"
-            android:textColor="#FFFFFF"
-            android:textSize="13.5sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <!-- ===================================================== -->
-        <!-- INLINE 3x4 IN-CALL DTMF KEYPAD OVERLAY                -->
-        <!-- ===================================================== -->
-        <LinearLayout
-            android:id="@+id/layoutInCallDtmfPad"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:orientation="vertical"
-            android:padding="12dp"
-            android:visibility="gone">
-
+            <!-- Tab 5: Transcripter (Right after Scam ID) -->
             <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginBottom="6dp">
+                android:id="@+id/navTabTranscripter"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/tvDtmfTyped"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Keypad"
-                    android:textColor="#F8FAFC"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+                    android:id="@+id/pillTabTranscripter"
+                    android:layout_width="48dp"
+                    android:layout_height="28dp"
+                    android:gravity="center"
+                    android:text="📝"
+                    android:textSize="14sp" />
 
                 <TextView
-                    android:id="@+id/btnCloseDtmfPad"
+                    android:id="@+id/tvTabTranscripter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:paddingHorizontal="10dp"
-                    android:paddingVertical="4dp"
-                    android:text="Hide ✕"
-                    android:textColor="#93C5FD"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <GridLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:columnCount="3"
-                android:rowCount="4">
-
-                <TextView android:id="@+id/dtmf1" android:layout_width="0dp" android:layout_height="44dp" android:layout_columnWeight="1" android:layout_margin="3dp" android:gravity="center" android:text="1" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-                <TextView android:id="@+id/dtmf2" android:layout_width="0dp" android:layout_height="44dp" android:layout_columnWeight="1" android:layout_margin="3dp" android:gravity="center" android:text="2" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-                <TextView android:id="@+id/dtmf3" android:layout_width="0dp" android:layout_height="44dp" android:layout_columnWeight="1" android:layout_margin="3dp" android:gravity="center" android:text="3" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-
-                <TextView android:id="@+id/dtmf4" android:layout_width="0dp" android:layout_height="44dp" android:layout_columnWeight="1" android:layout_margin="3dp" android:gravity="center" android:text="4" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-                <TextView android:id="@+id/dtmf5" android:layout_width="0dp" android:layout_height="44dp" android:layout_columnWeight="1" android:layout_margin="3dp" android:gravity="center" android:text="5" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-                <TextView android:id="@+id/dtmf6" android:layout_width="0dp" android:layout_height="44dp" android:layout_columnWeight="1" android:layout_margin="3dp" android:gravity="center" android:text="6" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-
-                <TextView android:id="@+id/dtmf7" android:layout_width="0dp" android:layout_height="44dp" android:layout_columnWeight="1" android:layout_margin="3dp" android:gravity="center" android:text="7" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-                <TextView android:id="@+id/dtmf8" android:layout_width="0dp" android:layout_height="44dp" android:layout_columnWeight="1" android:layout_margin="3dp" android:gravity="center" android:text="8" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-                <TextView android:id="@+id/dtmf9" android:layout_width="0dp" android:layout_height="44dp" android:layout_columnWeight="1" android:layout_margin="3dp" android:gravity="center" android:text="9" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-
-                <TextView android:id="@+id/dtmfStar" android:layout_width="0dp" android:layout_height="44dp" android:layout_columnWeight="1" android:layout_margin="3dp" android:gravity="center" android:text="*" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-                <TextView android:id="@+id/dtmf0" android:layout_width="0dp" android:layout_height="44dp" android:layout_columnWeight="1" android:layout_margin="3dp" android:gravity="center" android:text="0" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-                <TextView android:id="@+id/dtmfHash" android:layout_width="0dp" android:layout_height="44dp" android:layout_columnWeight="1" android:layout_margin="3dp" android:gravity="center" android:text="#" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-            </GridLayout>
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <!-- ===================================================== -->
-        <!-- LAYOUT A: GOOGLE DIALER INCOMING-CALL BOTTOM CONTROLS -->
-        <!-- (Shown ONLY when Call.STATE_RINGING)                  -->
-        <!-- ===================================================== -->
-        <LinearLayout
-            android:id="@+id/layoutIncomingCallActions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="center_horizontal"
-            android:layout_marginBottom="16dp"
-            android:visibility="gone">
-
-            <!-- Swipe-Up / Tap Reply with SMS Pill Button (No ^ arrow) -->
-            <TextView
-                android:id="@+id/btnReplyWithSms"
-                android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:layout_marginBottom="32dp"
-                android:gravity="center"
-                android:paddingHorizontal="22dp"
-                android:text="💬   Reply with SMS"
-                android:textColor="#E2E8F0"
-                android:textSize="14.5sp"
-                android:textStyle="bold" />
-
-            <!-- Decline (Left - Tilted Red Handset) and Answer (Right - Upright Green Handset) -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center"
-                android:weightSum="2">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/btnDeclineIncoming"
-                        android:layout_width="72dp"
-                        android:layout_height="72dp"
-                        android:padding="20dp"
-                        android:src="@drawable/ic_call_end"
-                        android:contentDescription="Decline Call" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:text="Decline"
-                        android:textColor="#F8FAFC"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/btnAnswerIncoming"
-                        android:layout_width="72dp"
-                        android:layout_height="72dp"
-                        android:padding="21dp"
-                        android:src="@drawable/ic_call_answer"
-                        android:contentDescription="Answer Call" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:text="Answer"
-                        android:textColor="#F8FAFC"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
+                    android:layout_marginTop="3dp"
+                    android:singleLine="true"
+                    android:text="Transcripter"
+                    android:textColor="#8E9BAE"
+                    android:textSize="10.5sp" />
             </LinearLayout>
         </LinearLayout>
-
-        <!-- ===================================================== -->
-        <!-- LAYOUT B: ACTIVE / OUTGOING CALL CONTROLS             -->
-        <!-- (Hidden during Incoming Ringing; Shown once Answered) -->
-        <!-- ===================================================== -->
-        <LinearLayout
-            android:id="@+id/layoutActiveCallControlsGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="center_horizontal"
-            android:layout_marginBottom="12dp"
-            android:visibility="visible">
-
-            <!-- 5-Button Control Row: Mute | Keypad | Speaker | Hold | More -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:weightSum="5"
-                android:layout_marginBottom="28dp">
-
-                <!-- 1. Mute -->
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/btnToggleMute"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:gravity="center"
-                        android:text="🎙️"
-                        android:textSize="20sp" />
-
-                    <TextView
-                        android:id="@+id/tvLabelMute"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Mute"
-                        android:textColor="#CBD5E1"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-
-                <!-- 2. Keypad -->
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/btnInCallKeypad"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:gravity="center"
-                        android:text="🔢"
-                        android:textSize="20sp" />
-
-                    <TextView
-                        android:id="@+id/tvLabelKeypad"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Keypad"
-                        android:textColor="#CBD5E1"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-
-                <!-- 3. Speaker -->
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/btnToggleSpeaker"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:gravity="center"
-                        android:text="🔊"
-                        android:textSize="20sp" />
-
-                    <TextView
-                        android:id="@+id/tvLabelSpeaker"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Speaker"
-                        android:textColor="#CBD5E1"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-
-                <!-- 4. Hold -->
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/btnToggleHold"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:gravity="center"
-                        android:text="⏸️"
-                        android:textSize="20sp" />
-
-                    <TextView
-                        android:id="@+id/tvLabelHold"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Hold"
-                        android:textColor="#CBD5E1"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-
-                <!-- 5. Three-Dot More Button (Immediately Next to Hold) -->
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/btnInCallMore"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:gravity="center"
-                        android:text="⋮"
-                        android:textColor="#F8FAFC"
-                        android:textSize="24sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvLabelMore"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="More"
-                        android:textColor="#CBD5E1"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- Google Dialer-Style Red Tilted Handset End-Call Button -->
-            <ImageView
-                android:id="@+id/btnEndCall"
-                android:layout_width="72dp"
-                android:layout_height="72dp"
-                android:padding="20dp"
-                android:src="@drawable/ic_call_end"
-                android:contentDescription="End Call" />
-        </LinearLayout>
-
     </LinearLayout>
+
 
 </FrameLayout>

@@ -34,14 +34,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Scamguard">
 
-        <!-- Main Dialer & Lock-Screen In-Call Activity -->
+        <!-- Main Dialer Activity (Strictly blocked from appearing over the lock screen) -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true"
-            android:showOnLockScreen="true"
+            android:showWhenLocked="false"
+            android:turnScreenOn="false"
+            android:inheritShowWhenLocked="false"
             android:directBootAware="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -67,6 +67,19 @@
                 <data android:scheme="tel" />
             </intent-filter>
         </activity>
+
+        <!-- Dedicated Isolated Lock-Screen Incoming & Active Call Activity -->
+        <activity
+            android:name=".InCallActivity"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity="com.example.scamguard.incall"
+            android:excludeFromRecents="true"
+            android:autoRemoveFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:inheritShowWhenLocked="false"
+            android:directBootAware="true" />
 
         <!-- 3. ScamGuardInCallService Registration -->
         <service
@@ -94,6 +107,15 @@
         <receiver
             android:name=".CallNotificationActionReceiver"
             android:exported="false" />
+
+        <!-- 5. Shizuku Provider for Tier 1 Earpiece VOICE_DOWNLINK Capture -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
     </application>
 

@@ -16,6 +16,11 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ndk {
+            // Add "x86_64" temporarily only if you test on an x86_64 emulator
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     buildTypes {
@@ -43,6 +48,17 @@ android {
 
     buildFeatures {
         viewBinding = true
+        aidl = true
+    }
+
+    androidResources {
+        noCompress += listOf("onnx", "txt")
+    }
+
+    packaging {
+        jniLibs {
+            pickFirsts += listOf("lib/**/libc++_shared.so")
+        }
     }
 }
 
@@ -55,4 +71,15 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.leakcanary)
+    implementation("com.google.mlkit:language-id:17.0.6")
+    implementation("com.google.mlkit:translate:17.0.3")
+
+    // Sherpa-ONNX streaming ASR
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.6.1")
+
+    // Tier 1 earpiece VOICE_DOWNLINK capture (Shizuku)
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 }

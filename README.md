@@ -110,6 +110,37 @@ $dst = "/sdcard/Android/data/com.example.scamguard/files/asr-models"
 ```
 Once pushed, open **Tab 5 (Transcripter)** in ScamGuard, tap the language button, and confirm **English**, **Malayalam**, and **Hindi** all show **`✓ Ready`**.
 
+#### 🤖 Alternative Method (Easiest): Let an AI Coding Agent Do It for You
+Don't want to download or run commands manually? Connect your phone via USB (with **USB debugging ON**), open this project in Android Studio / Antigravity / Cursor / Claude Code, and **copy-paste this prompt**:
+
+```text
+Set up all required offline AI models for ScamGuard AI on my connected Android phone.
+
+Requirements:
+1. Ensure `app/models-staging/` is listed in `.gitignore` (do not commit any `.onnx` files).
+2. Download these exact 8 files into `app/models-staging/` (skip any file that already exists with the exact expected byte size):
+   - `app/models-staging/ten-vad.onnx` (332211 bytes — MUST be from Sherpa-ONNX releases with metadata, NOT the raw TEN-framework file):
+     https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx
+   - `app/models-staging/tokens.txt` (67605 bytes):
+     https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/main/tokens.txt
+   - `app/models-staging/en/tokens.txt` (11433 bytes):
+     https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/main/en/tokens.txt
+   - `app/models-staging/en/model.int8.onnx` (174610057 bytes):
+     https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/main/en/model.int8.onnx
+   - `app/models-staging/ml/model.int8.onnx` (197595555 bytes):
+     https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/main/ml/model.int8.onnx
+   - `app/models-staging/hi/model.int8.onnx` (197595593 bytes):
+     https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/main/hi/model.int8.onnx
+   - `app/models-staging/lid/base-encoder.int8.onnx` (29120534 bytes):
+     https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/main/base-encoder.int8.onnx
+   - `app/models-staging/lid/base-decoder.int8.onnx` (130672026 bytes):
+     https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/main/base-decoder.int8.onnx
+3. Use `curl -L --fail --retry 3` and verify every downloaded file's exact byte size. Stop and retry if any size mismatches.
+4. Detect `adb` on my OS (Windows: `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`; macOS/Linux: `adb`), confirm a device is connected via `adb devices`, and check free space via `adb shell df -h /data` (warn me if under 1 GB).
+5. Push all 8 files preserving subfolders to `/sdcard/Android/data/com.example.scamguard/files/asr-models/` (`en/`, `ml/`, `hi/`, `lid/`).
+6. Verify all 8 file sizes on the phone with `adb shell ls -la`, check if `shizuku_server` is running (`adb shell ps -A | grep shizuku`), and report a concise summary. Do not modify any Kotlin/Java source files.
+```
+
 ---
 
 ### 📖 Plain-English Glossary of Technical Terms

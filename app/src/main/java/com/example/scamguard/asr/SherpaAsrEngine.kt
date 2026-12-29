@@ -3,18 +3,11 @@ package com.example.scamguard.asr
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
-import com.k2fsa.sherpa.onnx.EndpointConfig
-import com.k2fsa.sherpa.onnx.EndpointRule
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
-import com.k2fsa.sherpa.onnx.OnlineModelConfig
-import com.k2fsa.sherpa.onnx.OnlineRecognizer
-import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
-import com.k2fsa.sherpa.onnx.OnlineStream
-import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.TenVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
@@ -23,15 +16,12 @@ import com.k2fsa.sherpa.onnx.VadModelConfig
  * Multi-language offline Sherpa-ONNX 2.0.4 ASR engine tuned for 6 GB RAM ARM64 phones
  * (specifically Snapdragon 695 SM6375 with 2 big cores -> `numThreads = 2`).
  *
- * Primary path:
- * - **TEN VAD** (`ten-vad.onnx`, 315 KB, 256-sample / 16 ms frames) gates speech cleanly.
- * - **OfflineRecognizer** with **OfflineNemoEncDecCtcModelConfig** (`greedy_search`) runs:
- *   - English: NeMo FastConformer CTC (`en/model.int8.onnx`, ~175 MB)
- *   - Malayalam: AI4Bharat IndicConformer CTC (`ml/model.int8.onnx`, ~197 MB)
- *   - Hindi: AI4Bharat IndicConformer CTC (`hi/model.int8.onnx`, ~197 MB)
- *
- * Fallback path (only if external disk models are missing):
- * - Bundled streaming English Zipformer 20M (`assets/asr-en-20m/`).
+ * Uses:
+ * - **TEN VAD** (`ten-vad.onnx`, 332 KB, 256-sample / 16 ms frames) to gate speech cleanly.
+ * - **OfflineRecognizer** with **OfflineNemoEncDecCtcModelConfig** (`greedy_search`):
+ *   - English: NeMo FastConformer CTC (`en/model.int8.onnx`, ~167 MB)
+ *   - Malayalam: AI4Bharat IndicConformer CTC (`ml/model.int8.onnx`, ~188 MB)
+ *   - Hindi: AI4Bharat IndicConformer CTC (`hi/model.int8.onnx`, ~188 MB)
  *
  * Holds ONLY `applicationContext` (zero Activity/View references — LeakCanary safe).
  */
@@ -41,13 +31,11 @@ class SherpaAsrEngine(
 ) {
     companion object {
         private const val TAG = "SherpaAsrEngine"
-        private const val FALLBACK_MODEL_DIR = "asr-en-20m"
         private const val MAX_ROLLING_WORDS = 45
         private const val TEN_VAD_WINDOW = 256 // 16 ms @ 16 kHz
         private const val MAX_SPEECH_BUFFER_SAMPLES = 16000 * 5 // 5.0 s hard cap
         private const val PARTIAL_DECODE_STEP_SAMPLES = 16000 * 2 // decode live preview every ~2.0 s
         private const val MIN_DECODE_SAMPLES = 4800 // 0.30 s minimum to avoid junk blips
-        private const val FALLBACK_PARTIAL_THROTTLE_MS = 200L
         private const val NUM_THREADS = 2 // Matches SM6375's 2x Cortex-A78 performance cores
         private val WHITESPACE_REGEX = Regex("\\s+")
     }
@@ -57,11 +45,7 @@ class SherpaAsrEngine(
     private var offlineRecognizer: OfflineRecognizer? = null
     private var vad: Vad? = null
 
-    private var onlineRecognizer: OnlineRecognizer? = null
-    private var onlineStream: OnlineStream? = null
-
     private var activeLanguage: AsrLanguage = AsrLanguage.ENGLISH
-    private var usingOfflineCtc: Boolean = false
     private var activeEngineLabel: String = "Idle"
 
     private val vadRemainder = FloatArray(TEN_VAD_WINDOW)
@@ -72,7 +56,6 @@ class SherpaAsrEngine(
     private val rollingWords = ArrayDeque<String>(MAX_ROLLING_WORDS)
     private val fullTranscriptBuilder = StringBuilder()
     private var latestFinalizedUtterance: String = ""
-    private var lastPartialEmitMs: Long = 0L
     private var lastEmittedPartial: String = ""
 
     fun getActiveEngineLabel(): String = activeEngineLabel
@@ -81,7 +64,7 @@ class SherpaAsrEngine(
 
     @Synchronized
     fun initialize(overrideLanguage: AsrLanguage? = null) {
-        if (offlineRecognizer != null || (onlineRecognizer != null && onlineStream != null)) return
+        if (offlineRecognizer != null) return
 
         resetBuffers()
         val chosenLang = overrideLanguage ?: AsrLanguage.getSelected(appContext)
@@ -94,7 +77,6 @@ class SherpaAsrEngine(
             return
         }
 
-        // If user picked ML/HI but files aren't pushed yet, check EN external model before Zipformer fallback.
         if (chosenLang != AsrLanguage.ENGLISH) {
             AsrLanguage.resolveLanguageFiles(appContext, AsrLanguage.ENGLISH)?.let { (modelFile, tokensFile) ->
                 Log.w(TAG, "${chosenLang.displayName} model missing; falling back to external EN FastConformer")
@@ -104,8 +86,9 @@ class SherpaAsrEngine(
             }
         }
 
-        Log.w(TAG, "External CTC models not found; falling back to bundled Zipformer 20M (EN)")
-        initFallbackOnlineZipformer()
+        throw IllegalStateException(
+            "No offline ASR model found in asr-models/. Push en/ml/hi model.int8.onnx files via adb."
+        )
     }
 
     private fun initOfflineCtcWithTenVad(
@@ -130,7 +113,6 @@ class SherpaAsrEngine(
 
         val rec = OfflineRecognizer(assetManager = null, config = config)
         offlineRecognizer = rec
-        usingOfflineCtc = true
 
         val vadFile = AsrLanguage.resolveTenVadFile(appContext)
         if (vadFile != null) {
@@ -157,57 +139,12 @@ class SherpaAsrEngine(
             Log.w(TAG, "ten-vad.onnx not found; using fixed 2.5s window fallback")
         }
 
-        Log.i(TAG, "${activeEngineLabel} initialized in ${SystemClock.elapsedRealtime() - startMs} ms")
-    }
-
-    private fun initFallbackOnlineZipformer() {
-        val startMs = SystemClock.elapsedRealtime()
-        val featConfig = FeatureConfig(sampleRate = sampleRate, featureDim = 80)
-        val transducerConfig = OnlineTransducerModelConfig(
-            encoder = "$FALLBACK_MODEL_DIR/encoder-epoch-99-avg-1.int8.onnx",
-            decoder = "$FALLBACK_MODEL_DIR/decoder-epoch-99-avg-1.int8.onnx",
-            joiner = "$FALLBACK_MODEL_DIR/joiner-epoch-99-avg-1.int8.onnx"
-        )
-        val modelConfig = OnlineModelConfig(
-            transducer = transducerConfig,
-            tokens = "$FALLBACK_MODEL_DIR/tokens.txt",
-            numThreads = NUM_THREADS,
-            debug = false,
-            provider = "cpu"
-        )
-        val endpointConfig = EndpointConfig(
-            rule1 = EndpointRule(mustContainNonSilence = false, minTrailingSilence = 2.4f, minUtteranceLength = 0.0f),
-            rule2 = EndpointRule(mustContainNonSilence = true, minTrailingSilence = 1.2f, minUtteranceLength = 0.0f),
-            rule3 = EndpointRule(mustContainNonSilence = false, minTrailingSilence = 0.0f, minUtteranceLength = 15.0f)
-        )
-        val config = OnlineRecognizerConfig(
-            featConfig = featConfig,
-            modelConfig = modelConfig,
-            endpointConfig = endpointConfig,
-            enableEndpoint = true,
-            decodingMethod = "modified_beam_search",
-            maxActivePaths = 8
-        )
-
-        val rec = OnlineRecognizer(assetManager = appContext.assets, config = config)
-        onlineRecognizer = rec
-        onlineStream = rec.createStream("")
-        usingOfflineCtc = false
-        activeEngineLabel = "Zipformer 20M Fallback (EN)"
         Log.i(TAG, "$activeEngineLabel initialized in ${SystemClock.elapsedRealtime() - startMs} ms")
     }
 
     @Synchronized
     fun feedAudio(callId: String, samples: FloatArray): TranscriptChunk? {
         if (samples.isEmpty()) return null
-        return if (usingOfflineCtc) {
-            feedOfflineCtc(callId, samples)
-        } else {
-            feedOnlineFallback(callId, samples)
-        }
-    }
-
-    private fun feedOfflineCtc(callId: String, samples: FloatArray): TranscriptChunk? {
         val rec = offlineRecognizer ?: return null
         val vadInst = vad
 
@@ -335,7 +272,6 @@ class SherpaAsrEngine(
     private fun commitFinalChunk(callId: String, text: String): TranscriptChunk {
         Log.d(TAG, "Endpoint [${activeLanguage.code}][$callId]: \"$text\"")
         lastEmittedPartial = ""
-        lastPartialEmitMs = 0L
         appendFinalizedText(text)
         latestFinalizedUtterance = text
         val window = buildRollingWindow()
@@ -348,92 +284,34 @@ class SherpaAsrEngine(
         )
     }
 
-    private fun feedOnlineFallback(callId: String, samples: FloatArray): TranscriptChunk? {
-        val rec = onlineRecognizer ?: return null
-        val st = onlineStream ?: return null
-
-        st.acceptWaveform(samples, sampleRate)
-        while (rec.isReady(st)) {
-            rec.decode(st)
-        }
-
-        val currentText = rec.getResult(st).text.trim()
-        val isEndpoint = rec.isEndpoint(st)
-
-        if (isEndpoint) {
-            rec.reset(st)
-            lastEmittedPartial = ""
-            lastPartialEmitMs = 0L
-            return if (currentText.isNotEmpty()) commitFinalChunk(callId, currentText) else null
-        }
-
-        if (currentText.isEmpty()) return null
-        val nowMs = SystemClock.elapsedRealtime()
-        if (currentText != lastEmittedPartial && (nowMs - lastPartialEmitMs) >= FALLBACK_PARTIAL_THROTTLE_MS) {
-            lastPartialEmitMs = nowMs
-            lastEmittedPartial = currentText
-            val baseWindow = buildRollingWindow()
-            val combinedPartial = if (baseWindow.isEmpty()) currentText else "$baseWindow $currentText"
-            return TranscriptChunk(
-                callId = callId,
-                partialText = combinedPartial,
-                latestUtterance = latestFinalizedUtterance,
-                rollingWindow = combinedPartial,
-                isEndpoint = false
-            )
-        }
-        return null
-    }
-
     @Synchronized
     fun flushAndGetFullTranscript(): String {
-        if (usingOfflineCtc) {
-            val rec = offlineRecognizer
-            val vadInst = vad
-            if (rec != null) {
-                if (vadInst != null) {
-                    try {
-                        vadInst.flush()
-                        while (!vadInst.empty()) {
-                            val seg = vadInst.front()
-                            vadInst.pop()
-                            if (seg.samples.size >= MIN_DECODE_SAMPLES) {
-                                val tail = decodeFloatArray(rec, seg.samples)
-                                if (tail.isNotEmpty()) {
-                                    appendFinalizedText(tail)
-                                    latestFinalizedUtterance = tail
-                                }
+        val rec = offlineRecognizer
+        val vadInst = vad
+        if (rec != null) {
+            if (vadInst != null) {
+                try {
+                    vadInst.flush()
+                    while (!vadInst.empty()) {
+                        val seg = vadInst.front()
+                        vadInst.pop()
+                        if (seg.samples.size >= MIN_DECODE_SAMPLES) {
+                            val tail = decodeFloatArray(rec, seg.samples)
+                            if (tail.isNotEmpty()) {
+                                appendFinalizedText(tail)
+                                latestFinalizedUtterance = tail
                             }
                         }
-                    } catch (e: Throwable) {
-                        Log.w(TAG, "Error flushing TEN VAD: ${e.message}")
                     }
-                } else if (pendingSpeech.size >= MIN_DECODE_SAMPLES) {
-                    val tail = decodeFloatArray(rec, pendingSpeech.toFloatArray())
-                    if (tail.isNotEmpty()) {
-                        appendFinalizedText(tail)
-                        latestFinalizedUtterance = tail
-                    }
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Error flushing TEN VAD: ${e.message}")
                 }
-            }
-            return fullTranscriptBuilder.toString().trim()
-        }
-
-        val rec = onlineRecognizer
-        val st = onlineStream
-        if (rec != null && st != null) {
-            try {
-                st.inputFinished()
-                while (rec.isReady(st)) {
-                    rec.decode(st)
+            } else if (pendingSpeech.size >= MIN_DECODE_SAMPLES) {
+                val tail = decodeFloatArray(rec, pendingSpeech.toFloatArray())
+                if (tail.isNotEmpty()) {
+                    appendFinalizedText(tail)
+                    latestFinalizedUtterance = tail
                 }
-                val tailText = rec.getResult(st).text.trim()
-                if (tailText.isNotEmpty()) {
-                    appendFinalizedText(tailText)
-                    latestFinalizedUtterance = tailText
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Error flushing ASR tail: ${e.message}")
             }
         }
         return fullTranscriptBuilder.toString().trim()
@@ -457,25 +335,8 @@ class SherpaAsrEngine(
             offlineRecognizer = null
         }
 
-        try {
-            onlineStream?.release()
-        } catch (e: Throwable) {
-            Log.w(TAG, "Error releasing OnlineStream: ${e.message}")
-        } finally {
-            onlineStream = null
-        }
-
-        try {
-            onlineRecognizer?.release()
-        } catch (e: Throwable) {
-            Log.w(TAG, "Error releasing OnlineRecognizer: ${e.message}")
-        } finally {
-            onlineRecognizer = null
-        }
-
         resetBuffers()
         activeEngineLabel = "Idle"
-        usingOfflineCtc = false
         Log.i(TAG, "Sherpa-ONNX native resources released")
     }
 
@@ -486,7 +347,6 @@ class SherpaAsrEngine(
         rollingWords.clear()
         fullTranscriptBuilder.clear()
         latestFinalizedUtterance = ""
-        lastPartialEmitMs = 0L
         lastEmittedPartial = ""
     }
 

@@ -1,64 +1,153 @@
-## 🆕 Latest Updates (December 2026) — Multi-Language Offline ASR, Dynamic Call LID & Shizuku Downlink
+## 🆕 Latest Updates (December 2026) — Beginner-Friendly Guide, Multi-Language Live Transcription & Shizuku
 
-ScamGuard AI now ships with a **production-verified, offline, real-time 3-language ASR pipeline** powered by **Sherpa-ONNX 2.0.4**, with **automatic caller language detection during calls** and **earpiece + speaker capture** via Shizuku (no root required).
+ScamGuard AI can now **listen to live phone calls completely offline** (no internet, no cloud server, no data leaving your phone) and turn the caller's voice into text in **English, Malayalam, or Hindi**.
 
-### What's New
-- **3-Language Offline CTC Models (External Disk Storage — Low APK Size)**
-  - **English (`en`)**: NeMo FastConformer CTC (`en/model.int8.onnx`, ~167 MB + `en/tokens.txt`, 11 KB)
-  - **Malayalam (`ml`)**: AI4Bharat IndicConformer CTC (`ml/model.int8.onnx`, ~188 MB + shared `tokens.txt`, 66 KB)
-  - **Hindi (`hi`)**: AI4Bharat IndicConformer CTC (`hi/model.int8.onnx`, ~188 MB + shared `tokens.txt`, 66 KB)
-  - **Voice Activity Detection**: Official Sherpa-ONNX **TEN VAD** (`ten-vad.onnx`, 332 KB, from `k2-fsa/sherpa-onnx` releases with metadata required by `ten-vad-model.cc`)
-  - **Automatic Fallback**: Bundled English Zipformer 20M (`app/src/main/assets/asr-en-20m/`) if external model files are missing
-  - Loaded dynamically from `<externalFilesDir>/asr-models/` (fallback `<filesDir>/asr-models/`) with **only one language model in RAM at a time**.
-- **Dynamic Language Detection During Calls (`SpokenLanguageDetector.kt`)**
-  - Live calls automatically run **Whisper Base INT8** (`lid/base-encoder.int8.onnx`, 28 MB + `lid/base-decoder.int8.onnx`, 125 MB; falls back to Tiny if present) via Sherpa-ONNX's `SpokenLanguageIdentification`.
-  - Gated by **TEN VAD** (`~2.5 s` of confirmed caller speech, ignoring line noise/silence) so Malayalam is accurately distinguished from Hindi and English.
-  - Strictly maps `"en"`, `"ml"`, and `"hi"` (ambiguous codes safely fall back to the user's preferred language instead of forcing Hindi).
-  - **Immediately frees Whisper Base native C++ memory** before loading only the detected CTC model, then **replays the buffered opening speech** (backed by an 8 s PCM channel buffer) so the caller's first words are not dropped.
-  - In-call ASR badge shows live status (e.g., `ASR: Shizuku Downlink • Detecting lang…` → `Auto: Malayalam (ml)`).
-- **Manual Language Picker Off-Call (Tab 5 — Transcripter)**
-  - When no call is active, users can manually select **English**, **Malayalam**, or **Hindi** for offline mic self-testing (`Start ASR Mic Test`).
-  - During an active call, the picker automatically locks to **`Auto`** and restores manual mode once the call ends.
-- **Verified Shizuku `VOICE_DOWNLINK` Capture (Earpiece + Speaker)**
-  - Fixed Android 15 `AppOps` UID/package checks inside `ShizukuDownlinkService.kt` by wrapping the `UserService` context as `com.android.shell` (`AttributionSource` override, `USER_SERVICE_VERSION = 3`, `BIND_TIMEOUT_MS = 8000L`).
-  - Captures live incoming caller audio (`VOICE_DOWNLINK@16000Hz`) in **both earpiece and speaker** with continuous streaming (no onset clipping or AGC pumping).
-  - Added remote `getLastError()` diagnostics in `ICallAudioService.aidl` and `ShizukuAudioManager.kt`.
-- **Minor Cleanup**
-  - Updated cosmetic LID log messages in `SpokenLanguageDetector.kt` and `CallAsrPipeline.kt` to accurately reflect Whisper Base/Tiny instead of hardcoding Whisper Tiny.
+### ✨ What Changed in Simple Terms
+- **Automatic Language Detection on Calls:** When someone calls you, ScamGuard listens to the first ~2.5 seconds of their speech, automatically figures out whether they are speaking **English**, **Malayalam**, or **Hindi**, frees the detector from memory, and transcribes the call live (including the opening words it just heard).
+- **Manual Language Picker Off-Call (Tab 5 — Transcripter):** When you are *not* on a call, you can manually pick **English**, **Malayalam**, or **Hindi** to test your microphone offline (`Start ASR Mic Test`). During a real call, the app automatically switches to **Auto** mode.
+- **Works in Both Earpiece & Speaker:** Using **Shizuku** (explained below), ScamGuard captures the caller's voice directly — whether you hold the phone to your ear or use speakerphone.
+- **Removed Old Zipformer 20M Fallback (-41.6 MB):** The older English-only fallback model bundled inside the app was deleted so the APK stays smaller and cleaner.
 
-### Verified On-Device Benchmarks (`RMX3660` · Snapdragon 695 5G · 6 GB RAM · Android 15)
-| Metric | Measured Value |
+---
+
+### 📦 App Size & AI Model Sizes (Exact Measured Values)
+
+> **Why are the models stored outside the APK?** Putting ~696 MB of AI models inside the APK would make the app huge to install and waste extra phone storage. Storing them in the app's external folder (`asr-models/`) keeps the APK smaller and lets you update models without reinstalling the app.
+
+| Component / File | Language / Purpose | Storage Location | Exact Size |
+| :--- | :--- | :--- | :--- |
+| **`app-debug.apk`** *(includes `sherpa-onnx-2.0.4.aar` at 55.42 MB, UI, Telecom, ML Kit & LeakCanary)* | Android app (debug build) | Installed App | **147.19 MB** |
+| **`en/model.int8.onnx`** | English speech-to-text (NeMo FastConformer CTC) | External `asr-models/` | **166.52 MB** |
+| **`en/tokens.txt`** | English vocabulary list | External `asr-models/` | **0.01 MB** (11 KB) |
+| **`ml/model.int8.onnx`** | Malayalam speech-to-text (AI4Bharat IndicConformer CTC) | External `asr-models/` | **188.44 MB** |
+| **`hi/model.int8.onnx`** | Hindi speech-to-text (AI4Bharat IndicConformer CTC) | External `asr-models/` | **188.44 MB** |
+| **`tokens.txt`** | Shared Malayalam & Hindi vocabulary list | External `asr-models/` | **0.06 MB** (66 KB) |
+| **`ten-vad.onnx`** | Voice Activity Detection (ignores silence & noise) | External `asr-models/` | **0.32 MB** (332 KB) |
+| **`lid/base-encoder.int8.onnx`** | Auto Language Detector — audio encoder (Whisper Base INT8) | External `asr-models/` | **27.77 MB** |
+| **`lid/base-decoder.int8.onnx`** | Auto Language Detector — classifier decoder (Whisper Base INT8) | External `asr-models/` | **124.62 MB** |
+| **Total External Models Required on Phone** | All 3 languages + VAD + Auto LID | `asr-models/` | **696.19 MB** |
+| **Total Combined Footprint (Debug APK + Models)** | Everything needed to run on a phone | App + `asr-models/` | **843.37 MB** |
+
+*(Note: A **release** APK built without debug tools like LeakCanary and with R8 code shrinking enabled will be smaller than the 147.19 MB debug APK. Only **one** language model is loaded into memory at a time.)*
+
+---
+
+### 🧠 RAM Consumption & Speed Benchmarks
+Measured on a real **Realme RMX3660** (Snapdragon 695 5G · **6 GB RAM** · Android 15):
+
+| State / Task | Measured Value | What It Means |
+| :--- | :--- | :--- |
+| **Idle (No Call, No ASR)** | **~108 MB PSS** (`110,168 KB`, native heap ~17 MB) | Very light when sitting in the background |
+| **Active Call / Active Transcription** *(1 language + TEN VAD loaded)* | **~322 MB PSS** (`329,578 KB`, native heap ~216 MB) | Fits comfortably on a 6 GB RAM phone |
+| **Whisper Base Language Detection** *(one-shot at call start)* | **2.1 – 2.7 seconds** | Detects EN/ML/HI, then **immediately frees** its RAM |
+| **Speech Model + TEN VAD Startup** | **1.16 s** (`ml`) · **1.88 s** warm (`en`) · **2.49 s** cold (`en`) · TEN VAD: **9 – 24 ms** | Fast enough that opening words are buffered & replayed |
+| **Live Malayalam Transcript Speed** | **~170 ms** between finalized sentences | Near real-time captions during a call |
+| **After Call Ends** | Native RAM drops from **~216 MB → ~17 MB** | Zero memory leaks; cleans up immediately |
+
+---
+
+### 🤔 What Is Shizuku? (And Do You Need It?)
+**The Problem:** On modern Android phones (Android 10–15), Google blocks normal apps from recording or listening to the **other person's voice** during a phone call for privacy reasons. If you try without special access, the microphone only receives silence (`RMS 0.0000`).
+
+**How Shizuku Solves It (No Root Needed):** **Shizuku** is a popular, free, open-source Android app that safely lets trusted apps (like ScamGuard) borrow Android's built-in **developer/ADB permission** (`com.android.shell`) to capture incoming call audio (`VOICE_DOWNLINK`) in **both earpiece and speakerphone** — **without rooting** your phone or unlocking the bootloader.
+
+**Do teammates need Shizuku?**
+| What You Want to Do | Shizuku Required? |
 | :--- | :--- |
-| **Whisper Base INT8 LID (one-shot)** | **2.1 – 2.7 s** (native RAM freed immediately after detection) |
-| **CTC Model + TEN VAD Init** | **1.16 s** (`ml`) · **1.88 s** warm (`en`) · **2.49 s** cold (`en`) · TEN VAD: **9 – 24 ms** |
-| **Active Call ASR RAM (`TOTAL PSS`)** | **~322 MB** (`329,578 KB`, native heap ~216 MB) |
-| **Post-Call Idle RAM (`TOTAL PSS`)** | **~108 MB** (`110,168 KB`, native heap ~17 MB — clean native release) |
-| **Live Malayalam Utterance Interval** | **~170 ms** between finalized segments over `VOICE_DOWNLINK` |
+| Build the project, use the dialer, contacts, SMS replies, call logs | **No** |
+| Test offline transcription in **Tab 5 (`Start ASR Mic Test`)** | **No** |
+| Transcribe **live incoming phone calls** (earpiece + speaker) on Android 12–15 | **Yes** |
 
-### Setting Up External ASR Models on a Phone (Required for Multi-Lang + Auto LID)
-Large `.onnx` and `.aar` binaries are excluded from Git via `.gitignore` (`app/libs/sherpa-onnx-*.aar`, `app/src/main/assets/asr-en-20m/*.onnx`, `app/models-staging/`).
+---
 
-Place these files in `/sdcard/Android/data/com.example.scamguard/files/asr-models/` via `adb push` (no root required):
-- `ten-vad.onnx` (from `https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models` — **must** be the Sherpa-ONNX metadata build, 332 KB)
-- `tokens.txt` (shared ML/HI vocab from `parismitaglobalsolutions/indicconformer-sherpa-onnx`)
-- `en/model.int8.onnx` & `en/tokens.txt` (from `parismitaglobalsolutions/indicconformer-sherpa-onnx`)
-- `ml/model.int8.onnx` (from `parismitaglobalsolutions/indicconformer-sherpa-onnx`)
-- `hi/model.int8.onnx` (from `parismitaglobalsolutions/indicconformer-sherpa-onnx`)
-- `lid/base-encoder.int8.onnx` & `lid/base-decoder.int8.onnx` (from `csukuangfj/sherpa-onnx-whisper-base`)
+### 📲 Step-by-Step Shizuku Setup Guide (For Beginners & Teammates)
+Follow these steps once on your Android phone (Android 11 or newer):
 
-### New / Updated ASR Files
+1. **Install Shizuku**
+   - Install **Shizuku** from the Google Play Store (or official GitHub releases: `RikkaApps/Shizuku`).
+2. **Turn On Developer Options**
+   - Go to **Settings → About phone → Build number** (or *Version* on Realme/OPPO/OnePlus).
+   - Tap **Build number** **7 times** until you see *"You are now a developer!"*.
+3. **Disable Permission Monitoring *(Important for Realme / OPPO / OnePlus / Xiaomi!)***
+   - Go to **Settings → System / Additional settings → Developer options**.
+   - Scroll down and **turn ON** *Disable permission monitoring* (or on Xiaomi/MIUI, turn ON *USB debugging (Security settings)*).
+   - *Skipping this step causes Shizuku to show: `"The permission of adb is limited"`.*
+4. **Start Shizuku via Wireless Debugging (No PC Needed)**
+   - Connect your phone to **Wi-Fi** (Wireless Debugging requires Wi-Fi).
+   - In **Developer options**, enable **Wireless debugging**.
+   - Open the **Shizuku** app → tap **Pairing** under *"Start via Wireless debugging"*.
+   - Tap **Developer options** inside Shizuku, go to **Wireless debugging → Pair device with pairing code**, and enter the **6-digit code** into the Shizuku notification.
+   - Return to **Shizuku** and tap **Start**. Wait until it says **`Shizuku is running`**.
+5. **Grant Shizuku Permission to ScamGuard**
+   - Open **ScamGuard** → go to **Tab 5 (Transcripter)**.
+   - Tap **`Grant Shizuku`** and press **Allow always** on the popup.
+   - The badge will turn green: **`Shizuku: Ready`**.
+
+> **⚠️ Good to Know:** If you **restart/reboot your phone**, Shizuku stops automatically (this is an Android security rule). Just open the Shizuku app and tap **Start** under Wireless Debugging again — you don't need to re-pair!
+
+---
+
+### 📥 Putting the AI Models on Your Phone (One-Time Setup)
+Because the model files are large (~696 MB total), they are excluded from Git. Download them once on your computer into `app/models-staging/`:
+
+1. **`ten-vad.onnx`** (332 KB): From `https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models` *(must be this Sherpa-ONNX version, NOT the raw `TEN-framework` file, or the app will crash).*
+2. **`tokens.txt`**, **`en/model.int8.onnx`**, **`en/tokens.txt`**, **`ml/model.int8.onnx`**, **`hi/model.int8.onnx`**: From `https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx`.
+3. **`lid/base-encoder.int8.onnx`** & **`lid/base-decoder.int8.onnx`**: From `https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base`.
+
+Then connect your phone via USB (with USB debugging ON) and push them using **Windows PowerShell**:
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+$dst = "/sdcard/Android/data/com.example.scamguard/files/asr-models"
+& $adb shell "mkdir -p $dst/en $dst/ml $dst/hi $dst/lid"
+& $adb push app\models-staging\ten-vad.onnx "$dst/ten-vad.onnx"
+& $adb push app\models-staging\tokens.txt "$dst/tokens.txt"
+& $adb push app\models-staging\en\tokens.txt "$dst/en/tokens.txt"
+& $adb push app\models-staging\en\model.int8.onnx "$dst/en/model.int8.onnx"
+& $adb push app\models-staging\ml\model.int8.onnx "$dst/ml/model.int8.onnx"
+& $adb push app\models-staging\hi\model.int8.onnx "$dst/hi/model.int8.onnx"
+& $adb push app\models-staging\lid\base-encoder.int8.onnx "$dst/lid/base-encoder.int8.onnx"
+& $adb push app\models-staging\lid\base-decoder.int8.onnx "$dst/lid/base-decoder.int8.onnx"
+```
+Once pushed, open **Tab 5 (Transcripter)** in ScamGuard, tap the language button, and confirm **English**, **Malayalam**, and **Hindi** all show **`✓ Ready`**.
+
+---
+
+### 📖 Plain-English Glossary of Technical Terms
+| Term | Simple Meaning |
+| :--- | :--- |
+| **ASR** *(Automatic Speech Recognition)* | Technology that converts spoken voice into written text (speech-to-text). |
+| **Sherpa-ONNX** | The offline AI engine library (`sherpa-onnx-2.0.4.aar`) that runs the speech models directly on your phone's CPU with no internet. |
+| **ONNX & `int8`** | A standard format for AI models. **`int8`** means the numbers inside the model are compressed (quantized) to 8-bit integers so the file is much smaller and runs faster on phones with very little accuracy loss. |
+| **CTC** *(Connectionist Temporal Classification)* | A fast type of speech-to-text model design that maps audio straight to letters/words — ideal for live phone captions. |
+| **VAD / TEN VAD** *(Voice Activity Detection)* | A tiny helper AI (`ten-vad.onnx`, 332 KB) that detects *"is someone speaking right now or is it just silence/noise?"* so the main AI doesn't waste battery decoding silence. |
+| **LID** *(Language Identification)* | A helper AI (Whisper Base INT8) that listens to ~2.5 seconds of audio to guess whether the caller is speaking English, Malayalam, or Hindi. |
+| **Tokens (`tokens.txt`)** | A dictionary/lookup file mapping the model's internal ID numbers back into actual letters and syllables (English, Malayalam, or Hindi). |
+| **`VOICE_DOWNLINK`** | Android's internal audio channel containing **only the incoming caller's voice** coming down from the phone call — separate from your own voice. |
+| **Shizuku** | A free no-root app that lets ScamGuard borrow Android's shell permission to read `VOICE_DOWNLINK` audio safely. |
+| **`UserService` & AIDL** | Android's way for ScamGuard to run a tiny background audio helper inside Shizuku's process and talk to it securely (`ICallAudioService.aidl`). |
+| **`adb`** *(Android Debug Bridge)* | Google's official command-line tool (included with Android Studio) for installing apps, copying model files to a phone, and reading logs (`logcat`). |
+| **PSS / RAM** *(Proportional Set Size)* | The most accurate way Android measures how much phone memory (RAM) an app is actually using right now. |
+| **Native Heap** | Memory used by C/C++ libraries (like the Sherpa-ONNX AI engine) rather than Kotlin/Java code. |
+| **`ROLE_DIALER`** | The special Android permission/role that lets ScamGuard replace the built-in Phone app. |
+| **Foreground Service** | A background task that shows a persistent notification so Android does not kill it during an active phone call (especially when the screen turns off against your ear). |
+| **LeakCanary** | A debug-only tool built into ScamGuard that warns developers if any screen or object stays stuck in memory after closing. |
+| **`ViewBinding`** | An Android feature that connects Kotlin code safely to XML layout views (buttons, text boxes, cards). |
+
+---
+
+### 📂 New / Updated ASR Files
 ```text
 app/src/main/
 ├── aidl/com/example/scamguard/asr/ICallAudioService.aidl
 └── java/com/example/scamguard/asr/
-    ├── AsrLanguage.kt               # EN/ML/HI/TEN VAD/LID file resolution & strict ISO mapping
-    ├── AsrSessionManager.kt         # Thread-safe StateFlow UI state & transcript history
-    ├── CallAsrPipeline.kt           # 3-tier backpressure-safe pipeline + TEN VAD LID & replay
-    ├── NlpTranscriptContract.kt     # Decoupled Phase II NLP contract & StubNlpConsumer
-    ├── SherpaAsrEngine.kt           # OfflineNemoEncDecCtc + TEN VAD + Zipformer 20M fallback
-    ├── ShizukuAudioManager.kt       # Shizuku lifecycle, bind timeout, remote error bridge
+    ├── AsrLanguage.kt               # EN/ML/HI/TEN VAD/LID file paths & strict ISO mapping
+    ├── AsrSessionManager.kt         # Thread-safe live UI state & transcript history
+    ├── CallAsrPipeline.kt           # 3-tier pipeline + TEN VAD language detection & audio replay
+    ├── NlpTranscriptContract.kt     # Interface ready for Phase II scam-detection AI
+    ├── SherpaAsrEngine.kt           # Offline FastConformer/IndicConformer CTC + TEN VAD engine
+    ├── ShizukuAudioManager.kt       # Shizuku connection, timeout handling & error reporting
     ├── ShizukuDownlinkService.kt    # VOICE_DOWNLINK capture with com.android.shell attribution
-    └── SpokenLanguageDetector.kt    # One-shot Whisper Base/Tiny INT8 LID with immediate release
+    └── SpokenLanguageDetector.kt    # One-shot Whisper Base/Tiny INT8 LID with instant RAM release
 ```
 
 ---

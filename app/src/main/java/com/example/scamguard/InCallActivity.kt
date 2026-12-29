@@ -451,14 +451,23 @@ class InCallActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 AsrSessionManager.state.collect { asrState ->
                     val tierLabel = asrState.activeTier?.displayLabel ?: "Idle"
+                    val langSuffix = when {
+                        asrState.isDetectingLanguage -> " • Detecting lang…"
+                        asrState.activeLanguageLabel.isNotBlank() -> " • ${asrState.activeLanguageLabel}"
+                        else -> ""
+                    }
                     binding.tvAsrTierBadge.text = if (asrState.isRunning) {
-                        "ASR: $tierLabel"
+                        "ASR: $tierLabel$langSuffix"
                     } else {
                         "ASR: Idle"
                     }
                     val srcText = asrState.audioSourceLabel.ifBlank { tierLabel }
                     binding.tvAsrStatusHint.text = if (asrState.isRunning) {
-                        "$srcText • RMS ${String.format(Locale.US, "%.3f", asrState.audioLevelRms)}"
+                        if (asrState.isDetectingLanguage) {
+                            "Detecting caller language..."
+                        } else {
+                            "$srcText • RMS ${String.format(Locale.US, "%.3f", asrState.audioLevelRms)}"
+                        }
                     } else {
                         asrState.statusMessage
                     }

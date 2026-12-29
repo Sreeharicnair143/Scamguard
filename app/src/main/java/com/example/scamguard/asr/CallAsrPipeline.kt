@@ -8,6 +8,9 @@ import android.media.MediaRecorder
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.util.Log
+import com.k2fsa.sherpa.onnx.TenVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,15 +55,24 @@ class CallAsrPipeline(
         const val CHUNK_SAMPLES = 1600 // 100 ms @ 16 kHz for lower latency
         const val CHUNK_BYTES = CHUNK_SAMPLES * 2
         const val SILENCE_RMS_THRESHOLD = 0.002f
-        private const val TARGET_SPEECH_RMS = 0.08f
-        private const val MAX_AUTO_GAIN = 8.0f
+        private const val TARGET_MIC_RMS = 0.05f
+        private const val MAX_MIC_GAIN = 3.5f
+        private const val MAX_PEAK_AFTER_GAIN = 0.85f
+        private const val PRE_ROLL_CHUNKS = 3 // 300 ms pre-roll so word onsets ("H", "S", "F") are never clipped
         private const val ZERO_SIGNAL_RMS_EPSILON = 0.0001f
         private const val MAX_INITIAL_ZERO_CHUNKS = 20 // ~2.0 s of pure digital silence -> try next source
-        private const val TRAILING_SILENT_CHUNKS = 10 // ~1.0 s trailing silence for 0.8 s endpointing
-        private const val CHANNEL_CAPACITY = 16
+        private const val TRAILING_SILENT_CHUNKS = 14 // ~1.4 s trailing silence for 1.2 s endpointing
+        private const val CHANNEL_CAPACITY = 80 // 8.0 s buffer so zero audio is lost during dynamic LID + CTC load
+        private const val LID_PRE_ROLL_CHUNKS = 4 // 400 ms pre-roll for word onsets
+        private const val LID_MIN_VOICED_CHUNKS = 25 // 2.5 s REAL speech (TEN VAD gated) -> accurate ML vs HI vs EN
+        private const val LID_SHORT_VOICED_CHUNKS = 14 // 1.4 s real speech + pause
+        private const val LID_SILENCE_AFTER_SPEECH_CHUNKS = 9 // 0.9 s pause
+        private const val LID_MAX_BUFFER_CHUNKS = 55 // 5.5 s cap after speech starts
+        private const val LID_VAD_WINDOW = 256 // 16 ms @ 16 kHz for TEN VAD
     }
 
     private val appContext = context.applicationContext
+    private val languageDetector = SpokenLanguageDetector(appContext)
     private val lifecycleMutex = Mutex()
     private val running = AtomicBoolean(false)
     private val selfTestActive = AtomicBoolean(false)
@@ -89,7 +101,11 @@ class CallAsrPipeline(
         }
     }
 
-    fun start(callId: String, requestedTier: CaptureTier = selectBestTier()) {
+    fun start(
+        callId: String,
+        requestedTier: CaptureTier = selectBestTier(),
+        dynamicLanguageMode: Boolean = false
+    ) {
         scope.launch {
             lifecycleMutex.withLock {
                 if (running.get()) {
@@ -99,7 +115,8 @@ class CallAsrPipeline(
                 startInternal(
                     callId = callId,
                     requestedTier = requestedTier,
-                    isSelfTest = false
+                    isSelfTest = false,
+                    dynamicLanguageMode = dynamicLanguageMode
                 )
             }
         }
@@ -115,7 +132,8 @@ class CallAsrPipeline(
                 startInternal(
                     callId = callId,
                     requestedTier = CaptureTier.STANDARD_SPEAKER_MIC,
-                    isSelfTest = true
+                    isSelfTest = true,
+                    dynamicLanguageMode = false
                 )
             }
         }
@@ -154,6 +172,7 @@ class CallAsrPipeline(
         ch?.close()
         dec?.cancel()
 
+        languageDetector.release()
         asrEngine.release()
         if (wasRunning || callId.isNotEmpty()) {
             AsrSessionManager.reset(statusMessage = "Idle")
@@ -163,7 +182,8 @@ class CallAsrPipeline(
     private suspend fun startInternal(
         callId: String,
         requestedTier: CaptureTier,
-        isSelfTest: Boolean
+        isSelfTest: Boolean,
+        dynamicLanguageMode: Boolean
     ) {
         activeCallId = callId
         usedShizuku = false
@@ -173,29 +193,63 @@ class CallAsrPipeline(
         selfTestActive.set(isSelfTest)
         running.set(true)
 
-        AsrSessionManager.reset(statusMessage = "Loading Sherpa-ONNX model...")
-        AsrSessionManager.setRunning(true, statusMessage = "Loading Sherpa-ONNX model...")
+        val useAutoLid = dynamicLanguageMode && !isSelfTest && languageDetector.isModelAvailable()
+        val manualLang = AsrLanguage.getSelected(appContext)
+        val initialStatus = if (useAutoLid) {
+            "Detecting caller language..."
+        } else {
+            "Loading ${manualLang.engineLabel}..."
+        }
+
+        AsrSessionManager.reset(statusMessage = initialStatus)
+        AsrSessionManager.setRunning(true, statusMessage = initialStatus)
         AsrSessionManager.setActiveTier(requestedTier)
 
-        try {
-            // ALWAYS initialize ONNX off the Main thread (lifecycleScope defaults to Main).
-            withContext(Dispatchers.Default) {
-                asrEngine.initialize()
-            }
-        } catch (ce: CancellationException) {
-            running.set(false)
-            selfTestActive.set(false)
-            activeTier = null
-            throw ce
-        } catch (t: Throwable) {
-            Log.e(TAG, "Failed to initialize SherpaAsrEngine: ${t.javaClass.simpleName}: ${t.message}", t)
-            running.set(false)
-            selfTestActive.set(false)
-            activeTier = null
-            AsrSessionManager.reset(
-                statusMessage = "ASR init failed: ${t.javaClass.simpleName}: ${t.message}"
+        val engineLabel: String
+        if (useAutoLid) {
+            AsrSessionManager.setLanguageState(
+                isAutoMode = true,
+                isDetecting = true,
+                languageCode = "",
+                languageLabel = "Detecting..."
             )
-            return
+            engineLabel = "Auto LID + CTC"
+            Log.i(TAG, "Dynamic call language detection enabled (Whisper Base/Tiny LID -> EN/ML/HI)")
+        } else {
+            try {
+                // ALWAYS initialize ONNX off the Main thread (lifecycleScope defaults to Main).
+                withContext(Dispatchers.Default) {
+                    asrEngine.initialize(overrideLanguage = manualLang)
+                }
+            } catch (ce: CancellationException) {
+                running.set(false)
+                selfTestActive.set(false)
+                activeTier = null
+                throw ce
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to initialize SherpaAsrEngine: ${t.javaClass.simpleName}: ${t.message}", t)
+                running.set(false)
+                selfTestActive.set(false)
+                activeTier = null
+                AsrSessionManager.reset(
+                    statusMessage = "ASR init failed: ${t.javaClass.simpleName}: ${t.message}"
+                )
+                return
+            }
+            engineLabel = asrEngine.getActiveEngineLabel()
+            val activeLang = asrEngine.getActiveLanguage()
+            AsrSessionManager.setLanguageState(
+                isAutoMode = dynamicLanguageMode && !isSelfTest,
+                isDetecting = false,
+                languageCode = activeLang.code,
+                languageLabel = if (dynamicLanguageMode && !isSelfTest) {
+                    "Auto fallback: ${activeLang.displayName}"
+                } else {
+                    "Manual: ${activeLang.displayName}"
+                }
+            )
+            Log.i(TAG, "ASR engine ready: $engineLabel")
+            AsrSessionManager.setStatusMessage("Ready ($engineLabel)")
         }
 
         val channel = Channel<FloatArray>(capacity = CHANNEL_CAPACITY)
@@ -203,10 +257,14 @@ class CallAsrPipeline(
 
         decodeJob = scope.launch(Dispatchers.Default) {
             try {
-                for (samples in channel) {
-                    val chunk = asrEngine.feedAudio(callId, samples)
-                    if (chunk != null) {
-                        nlpConsumer.onTranscriptReady(chunk)
+                if (useAutoLid) {
+                    runDynamicLidThenDecode(callId, channel)
+                } else {
+                    for (samples in channel) {
+                        val chunk = asrEngine.feedAudio(callId, samples)
+                        if (chunk != null) {
+                            nlpConsumer.onTranscriptReady(chunk)
+                        }
                     }
                 }
             } catch (_: CancellationException) {
@@ -233,7 +291,7 @@ class CallAsrPipeline(
                             MediaRecorder.AudioSource.DEFAULT
                         ),
                         tierOnSuccess = CaptureTier.STANDARD_SPEAKER_MIC,
-                        statusPrefix = "Self-test listening"
+                        statusPrefix = "$engineLabel • Self-test"
                     )
                     return@launch
                 }
@@ -245,14 +303,16 @@ class CallAsrPipeline(
                         activeTier = CaptureTier.SHIZUKU_DOWNLINK
                         AsrSessionManager.setActiveTier(
                             CaptureTier.SHIZUKU_DOWNLINK,
-                            statusMessage = "Listening (Shizuku Downlink)"
+                            statusMessage = "$engineLabel • Shizuku Downlink"
                         )
                         AsrSessionManager.setEarpieceWarning(null)
                         onActiveTierResolved?.invoke(CaptureTier.SHIZUKU_DOWNLINK)
                         runPfdReadLoop(pfd, channel)
                         return@launch
                     }
-                    Log.w(TAG, "Shizuku downlink unavailable; falling back to mic capture")
+                    val shizukuErr = ShizukuAudioManager.lastError.ifBlank { "unavailable" }
+                    Log.w(TAG, "Shizuku downlink unavailable ($shizukuErr); falling back to mic capture")
+                    AsrSessionManager.setStatusMessage("Shizuku err: $shizukuErr")
                 }
 
                 val fallbackTier = if (requestedTier == CaptureTier.ACCESSIBILITY_RECOG) {
@@ -273,7 +333,7 @@ class CallAsrPipeline(
                         MediaRecorder.AudioSource.MIC
                     ),
                     tierOnSuccess = fallbackTier,
-                    statusPrefix = "Listening"
+                    statusPrefix = "$engineLabel • Listening"
                 )
             } catch (_: CancellationException) {
                 // Expected on stop
@@ -327,8 +387,184 @@ class CallAsrPipeline(
             Log.w(TAG, "onCallEnded consumer error: ${e.message}")
         }
 
+        languageDetector.release()
         asrEngine.release()
         AsrSessionManager.reset(statusMessage = "Idle")
+    }
+
+    /**
+     * Collects confirmed caller speech using TEN VAD (ignoring line noise, hiss, and silence),
+     * detects EN/ML/HI with Whisper Base INT8 (falling back to Tiny if Base is absent, then
+     * releasing its RAM immediately), initializes only the detected CTC model, replays the
+     * buffered opening words so nothing is missed, then streams live audio continuously.
+     */
+    private suspend fun runDynamicLidThenDecode(
+        callId: String,
+        channel: Channel<FloatArray>
+    ) {
+        val preRoll = ArrayDeque<FloatArray>(LID_PRE_ROLL_CHUNKS)
+        val replayBuffer = ArrayList<FloatArray>(LID_MAX_BUFFER_CHUNKS)
+        val speechOnlySamples = ArrayList<Float>(LID_MIN_VOICED_CHUNKS * CHUNK_SAMPLES + CHUNK_SAMPLES)
+        var speechStarted = false
+        var voicedChunks = 0
+        var silenceAfterSpeech = 0
+        var engineReady = false
+
+        val lidVad: Vad? = try {
+            AsrLanguage.resolveTenVadFile(appContext)?.let { vadFile ->
+                val cfg = VadModelConfig(
+                    tenVadModelConfig = TenVadModelConfig(
+                        model = vadFile.absolutePath,
+                        threshold = 0.5f,
+                        minSilenceDuration = 0.25f,
+                        minSpeechDuration = 0.16f,
+                        windowSize = LID_VAD_WINDOW,
+                        maxSpeechDuration = 5.0f
+                    ),
+                    sampleRate = SAMPLE_RATE,
+                    numThreads = 1,
+                    provider = "cpu",
+                    debug = false
+                )
+                Vad(assetManager = null, config = cfg)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "LID TEN VAD init failed, falling back to RMS gating: ${t.message}")
+            null
+        }
+        val vadFrame = FloatArray(LID_VAD_WINDOW)
+
+        try {
+            for (samples in channel) {
+                if (!engineReady) {
+                    val rms = computeRms(samples)
+                    val isVoiced = if (lidVad != null) {
+                        var voicedFrames = 0
+                        var offset = 0
+                        while (offset + LID_VAD_WINDOW <= samples.size) {
+                            System.arraycopy(samples, offset, vadFrame, 0, LID_VAD_WINDOW)
+                            lidVad.acceptWaveform(vadFrame)
+                            if (lidVad.isSpeechDetected()) {
+                                voicedFrames++
+                                for (s in vadFrame) speechOnlySamples.add(s)
+                            }
+                            offset += LID_VAD_WINDOW
+                        }
+                        voicedFrames > 0
+                    } else {
+                        val hit = rms >= SILENCE_RMS_THRESHOLD
+                        if (hit) {
+                            for (s in samples) speechOnlySamples.add(s)
+                        }
+                        hit
+                    }
+
+                    if (!speechStarted) {
+                        if (preRoll.size >= LID_PRE_ROLL_CHUNKS) {
+                            preRoll.removeFirst()
+                        }
+                        preRoll.addLast(samples)
+                        if (isVoiced) {
+                            speechStarted = true
+                            while (preRoll.isNotEmpty()) {
+                                replayBuffer.add(preRoll.removeFirst())
+                            }
+                            voicedChunks = 1
+                            silenceAfterSpeech = 0
+                        }
+                        continue
+                    }
+
+                    replayBuffer.add(samples)
+                    if (isVoiced) {
+                        voicedChunks++
+                        silenceAfterSpeech = 0
+                    } else {
+                        silenceAfterSpeech++
+                    }
+
+                    val shouldDetect =
+                        voicedChunks >= LID_MIN_VOICED_CHUNKS ||
+                            (voicedChunks >= LID_SHORT_VOICED_CHUNKS && silenceAfterSpeech >= LID_SILENCE_AFTER_SPEECH_CHUNKS) ||
+                            replayBuffer.size >= LID_MAX_BUFFER_CHUNKS
+
+                    if (!shouldDetect) continue
+
+                    // Release LID VAD immediately before loading Whisper Base.
+                    try {
+                        lidVad?.release()
+                    } catch (_: Throwable) {}
+
+                    // Feed pure speech frames to Whisper Base; fall back to full replay buffer if tiny.
+                    val lidInput = if (speechOnlySamples.size >= 8000) {
+                        speechOnlySamples.toFloatArray()
+                    } else {
+                        val totalSamples = replayBuffer.sumOf { it.size }
+                        FloatArray(totalSamples).also { out ->
+                            var pos = 0
+                            for (chunk in replayBuffer) {
+                                System.arraycopy(chunk, 0, out, pos, chunk.size)
+                                pos += chunk.size
+                            }
+                        }
+                    }
+
+                    val speechRms = computeRms(lidInput)
+                    Log.i(
+                        TAG,
+                        "Running LID on ${lidInput.size} samples (voicedChunks=$voicedChunks, replayChunks=${replayBuffer.size}, rms=${"%.4f".format(speechRms)}, tenVad=${lidVad != null})"
+                    )
+                    AsrSessionManager.setStatusMessage("Identifying language...")
+                    val detection = languageDetector.detectAndRelease(lidInput, SAMPLE_RATE)
+                    val targetLang = detection?.mappedLanguage ?: AsrLanguage.getSelected(appContext)
+                    val raw = detection?.rawIsoCode?.lowercase().orEmpty()
+                    val autoLabel = if (detection?.mappedLanguage != null) {
+                        "Auto: ${targetLang.displayName} ($raw)"
+                    } else {
+                        if (raw.isNotEmpty()) "Auto ($raw→${targetLang.displayName})"
+                        else "Auto→${targetLang.displayName}"
+                    }
+
+                    AsrSessionManager.setLanguageState(
+                        isAutoMode = true,
+                        isDetecting = false,
+                        languageCode = targetLang.code,
+                        languageLabel = autoLabel
+                    )
+                    AsrSessionManager.setStatusMessage("Loading ${targetLang.engineLabel}...")
+
+                    asrEngine.initialize(overrideLanguage = targetLang)
+                    val readyLabel = asrEngine.getActiveEngineLabel()
+                    val tierText = activeTier?.displayLabel ?: "Active"
+                    Log.i(TAG, "Dynamic call locked to $autoLabel ($readyLabel) — replaying ${replayBuffer.size} chunks")
+                    AsrSessionManager.setStatusMessage("$readyLabel • $tierText")
+
+                    // Replay the opening speech buffer so the caller's first words are transcribed.
+                    for (buffered in replayBuffer) {
+                        val chunk = asrEngine.feedAudio(callId, buffered)
+                        if (chunk != null) {
+                            nlpConsumer.onTranscriptReady(chunk)
+                        }
+                    }
+                    replayBuffer.clear()
+                    speechOnlySamples.clear()
+                    preRoll.clear()
+                    engineReady = true
+                    continue
+                }
+
+                val chunk = asrEngine.feedAudio(callId, samples)
+                if (chunk != null) {
+                    nlpConsumer.onTranscriptReady(chunk)
+                }
+            }
+        } finally {
+            if (!engineReady) {
+                try {
+                    lidVad?.release()
+                } catch (_: Throwable) {}
+            }
+        }
     }
 
     private suspend fun runPfdReadLoop(
@@ -336,7 +572,7 @@ class CallAsrPipeline(
         outChannel: Channel<FloatArray>
     ) {
         val byteBuffer = ByteArray(CHUNK_BYTES)
-        var trailingSilentRemaining = 0
+        var chunkCount = 0
 
         ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
             while (currentCoroutineContext().isActive && running.get()) {
@@ -351,12 +587,20 @@ class CallAsrPipeline(
 
                 val floats = pcm16LeToFloatArray(byteBuffer, sampleCount)
                 val rms = computeRms(floats)
-                trailingSilentRemaining = gateAndSend(
-                    samples = floats,
+                chunkCount++
+
+                if (chunkCount % 20 == 1) {
+                    Log.d(TAG, "Audio [SHIZUKU] chunk #$chunkCount samples=$sampleCount rms=${"%.5f".format(rms)} sent=$chunksSent")
+                }
+
+                // Stream VOICE_DOWNLINK continuously with zero AGC pumping and zero onset chopping!
+                val res = outChannel.trySend(floats)
+                if (res.isSuccess) chunksSent++
+                AsrSessionManager.updateTelemetry(
+                    audioSourceLabel = "SHIZUKU",
                     rms = rms,
-                    outChannel = outChannel,
-                    trailingSilentRemaining = trailingSilentRemaining,
-                    sourceLabel = "SHIZUKU"
+                    chunksSent = chunksSent,
+                    chunksGated = chunksGated
                 )
             }
         }
@@ -431,6 +675,7 @@ class CallAsrPipeline(
             Log.i(TAG, "AudioRecord actively recording using $sourceName at ${SAMPLE_RATE}Hz")
 
             val pcmShorts = ShortArray(CHUNK_SAMPLES)
+            val preRoll = ArrayDeque<FloatArray>(PRE_ROLL_CHUNKS)
             var trailingSilentRemaining = 0
             var consecutiveZeroChunks = 0
             var readCount = 0
@@ -471,6 +716,7 @@ class CallAsrPipeline(
                             rms = rms,
                             outChannel = outChannel,
                             trailingSilentRemaining = trailingSilentRemaining,
+                            preRoll = preRoll,
                             sourceLabel = sourceName
                         )
                     } else if (read < 0) {
@@ -492,12 +738,17 @@ class CallAsrPipeline(
         }
 
         if (!anyNonZeroEver) {
-            Log.e(TAG, "All AudioRecord sources failed or returned silence: $lastFailureReason")
+            val shizukuNote = ShizukuAudioManager.lastError.takeIf { it.isNotBlank() }
+                ?.let { " | Shizuku: $it" }
+                .orEmpty()
+            Log.e(TAG, "All AudioRecord sources failed or returned silence: $lastFailureReason$shizukuNote")
             AsrSessionManager.setStatusMessage(
-                "Call audio blocked by Android (RMS 0.000). Start Shizuku for earpiece & speaker capture."
+                if (shizukuNote.isNotEmpty()) "Shizuku err: ${ShizukuAudioManager.lastError}"
+                else "Call audio blocked by Android (RMS 0.000). Start Shizuku for earpiece & speaker capture."
             )
             AsrSessionManager.setEarpieceWarning(
-                "Android muted the mic during this call. Start Shizuku via Wireless Debugging and grant permission in Tab 5 for earpiece & speaker transcription."
+                if (shizukuNote.isNotEmpty()) "Shizuku downlink error: ${ShizukuAudioManager.lastError}"
+                else "Android muted the mic during this call. Start Shizuku via Wireless Debugging and grant permission in Tab 5 for earpiece & speaker transcription."
             )
         }
     }
@@ -558,11 +809,20 @@ class CallAsrPipeline(
         rms: Float,
         outChannel: Channel<FloatArray>,
         trailingSilentRemaining: Int,
+        preRoll: ArrayDeque<FloatArray>,
         sourceLabel: String
     ): Int {
         val nextTrailing = if (rms >= SILENCE_RMS_THRESHOLD) {
-            val boosted = applySoftAutoGain(samples, rms)
-            val res = outChannel.trySend(boosted)
+            // Flush 300ms pre-roll on speech onset so leading consonants are preserved.
+            if (trailingSilentRemaining == 0 && preRoll.isNotEmpty()) {
+                while (preRoll.isNotEmpty()) {
+                    val prev = preRoll.removeFirst()
+                    val res = outChannel.trySend(prev)
+                    if (res.isSuccess) chunksSent++
+                }
+            }
+            val conditioned = applyPeakSafeMicGain(samples, rms)
+            val res = outChannel.trySend(conditioned)
             if (res.isSuccess) chunksSent++
             TRAILING_SILENT_CHUNKS
         } else if (trailingSilentRemaining > 0) {
@@ -570,6 +830,10 @@ class CallAsrPipeline(
             if (res.isSuccess) chunksSent++
             trailingSilentRemaining - 1
         } else {
+            if (preRoll.size >= PRE_ROLL_CHUNKS) {
+                preRoll.removeFirst()
+            }
+            preRoll.addLast(samples)
             chunksGated++
             0
         }
@@ -584,16 +848,20 @@ class CallAsrPipeline(
     }
 
     /**
-     * Applies gentle, clamped gain boost for quiet phone/mic PCM (e.g., RMS ~0.006)
-     * so Zipformer receives consistent speech amplitude without distorting loud input.
+     * Gentle peak-safe boost for quiet mic self-test PCM (avoids hard clipping and gain pumping).
      */
-    private fun applySoftAutoGain(samples: FloatArray, rms: Float): FloatArray {
-        if (rms <= ZERO_SIGNAL_RMS_EPSILON || rms >= TARGET_SPEECH_RMS) return samples
-        val gain = (TARGET_SPEECH_RMS / rms).coerceIn(1.0f, MAX_AUTO_GAIN)
-        if (gain <= 1.05f) return samples
-        return FloatArray(samples.size) { i ->
-            (samples[i] * gain).coerceIn(-0.98f, 0.98f)
+    private fun applyPeakSafeMicGain(samples: FloatArray, rms: Float): FloatArray {
+        if (rms <= ZERO_SIGNAL_RMS_EPSILON || rms >= TARGET_MIC_RMS) return samples
+        var peak = 0f
+        for (s in samples) {
+            val a = kotlin.math.abs(s)
+            if (a > peak) peak = a
         }
+        val desiredGain = (TARGET_MIC_RMS / rms).coerceIn(1.0f, MAX_MIC_GAIN)
+        val peakSafeGain = if (peak > 0.0001f) (MAX_PEAK_AFTER_GAIN / peak) else desiredGain
+        val gain = minOf(desiredGain, peakSafeGain)
+        if (gain <= 1.05f) return samples
+        return FloatArray(samples.size) { i -> (samples[i] * gain).coerceIn(-0.98f, 0.98f) }
     }
 
     private fun pcm16LeToFloatArray(bytes: ByteArray, sampleCount: Int): FloatArray {

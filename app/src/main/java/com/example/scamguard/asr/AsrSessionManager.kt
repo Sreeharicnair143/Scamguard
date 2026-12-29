@@ -22,6 +22,10 @@ object AsrSessionManager {
     data class AsrUiState(
         val isRunning: Boolean = false,
         val activeTier: CaptureTier? = null,
+        val isAutoLanguageMode: Boolean = false,
+        val isDetectingLanguage: Boolean = false,
+        val activeLanguageCode: String = "",
+        val activeLanguageLabel: String = "",
         val audioSourceLabel: String = "",
         val audioLevelRms: Float = 0f,
         val chunksSent: Int = 0,
@@ -91,6 +95,22 @@ object AsrSessionManager {
     fun setEarpieceWarning(warning: String?) {
         _state.update { current ->
             current.copy(earpieceWarning = warning)
+        }
+    }
+
+    fun setLanguageState(
+        isAutoMode: Boolean,
+        isDetecting: Boolean,
+        languageCode: String,
+        languageLabel: String
+    ) {
+        _state.update { current ->
+            current.copy(
+                isAutoLanguageMode = isAutoMode,
+                isDetectingLanguage = isDetecting,
+                activeLanguageCode = languageCode,
+                activeLanguageLabel = languageLabel
+            )
         }
     }
 

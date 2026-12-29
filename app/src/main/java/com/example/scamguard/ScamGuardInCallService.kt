@@ -652,7 +652,7 @@ class ScamGuardInCallService : InCallService() {
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val asrEngine by lazy { SherpaAsrEngine(applicationContext.assets) }
+    private val asrEngine by lazy { SherpaAsrEngine(applicationContext) }
     private val nlpConsumer by lazy { StubNlpConsumer() }
     private val callAsrPipeline by lazy {
         CallAsrPipeline(
@@ -698,7 +698,7 @@ class ScamGuardInCallService : InCallService() {
         try {
             callAudioState?.let { updateEarpieceWarning(it, selectedTier) }
             refreshCurrentCallPresentation()
-            callAsrPipeline.start(callId, selectedTier)
+            callAsrPipeline.start(callId, selectedTier, dynamicLanguageMode = true)
         } finally {
             isStartingAsr = false
         }

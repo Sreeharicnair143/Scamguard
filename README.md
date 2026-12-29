@@ -1,3 +1,68 @@
+## 🆕 Latest Updates (December 2026) — Multi-Language Offline ASR, Dynamic Call LID & Shizuku Downlink
+
+ScamGuard AI now ships with a **production-verified, offline, real-time 3-language ASR pipeline** powered by **Sherpa-ONNX 2.0.4**, with **automatic caller language detection during calls** and **earpiece + speaker capture** via Shizuku (no root required).
+
+### What's New
+- **3-Language Offline CTC Models (External Disk Storage — Low APK Size)**
+  - **English (`en`)**: NeMo FastConformer CTC (`en/model.int8.onnx`, ~167 MB + `en/tokens.txt`, 11 KB)
+  - **Malayalam (`ml`)**: AI4Bharat IndicConformer CTC (`ml/model.int8.onnx`, ~188 MB + shared `tokens.txt`, 66 KB)
+  - **Hindi (`hi`)**: AI4Bharat IndicConformer CTC (`hi/model.int8.onnx`, ~188 MB + shared `tokens.txt`, 66 KB)
+  - **Voice Activity Detection**: Official Sherpa-ONNX **TEN VAD** (`ten-vad.onnx`, 332 KB, from `k2-fsa/sherpa-onnx` releases with metadata required by `ten-vad-model.cc`)
+  - **Automatic Fallback**: Bundled English Zipformer 20M (`app/src/main/assets/asr-en-20m/`) if external model files are missing
+  - Loaded dynamically from `<externalFilesDir>/asr-models/` (fallback `<filesDir>/asr-models/`) with **only one language model in RAM at a time**.
+- **Dynamic Language Detection During Calls (`SpokenLanguageDetector.kt`)**
+  - Live calls automatically run **Whisper Base INT8** (`lid/base-encoder.int8.onnx`, 28 MB + `lid/base-decoder.int8.onnx`, 125 MB; falls back to Tiny if present) via Sherpa-ONNX's `SpokenLanguageIdentification`.
+  - Gated by **TEN VAD** (`~2.5 s` of confirmed caller speech, ignoring line noise/silence) so Malayalam is accurately distinguished from Hindi and English.
+  - Strictly maps `"en"`, `"ml"`, and `"hi"` (ambiguous codes safely fall back to the user's preferred language instead of forcing Hindi).
+  - **Immediately frees Whisper Base native C++ memory** before loading only the detected CTC model, then **replays the buffered opening speech** (backed by an 8 s PCM channel buffer) so the caller's first words are not dropped.
+  - In-call ASR badge shows live status (e.g., `ASR: Shizuku Downlink • Detecting lang…` → `Auto: Malayalam (ml)`).
+- **Manual Language Picker Off-Call (Tab 5 — Transcripter)**
+  - When no call is active, users can manually select **English**, **Malayalam**, or **Hindi** for offline mic self-testing (`Start ASR Mic Test`).
+  - During an active call, the picker automatically locks to **`Auto`** and restores manual mode once the call ends.
+- **Verified Shizuku `VOICE_DOWNLINK` Capture (Earpiece + Speaker)**
+  - Fixed Android 15 `AppOps` UID/package checks inside `ShizukuDownlinkService.kt` by wrapping the `UserService` context as `com.android.shell` (`AttributionSource` override, `USER_SERVICE_VERSION = 3`, `BIND_TIMEOUT_MS = 8000L`).
+  - Captures live incoming caller audio (`VOICE_DOWNLINK@16000Hz`) in **both earpiece and speaker** with continuous streaming (no onset clipping or AGC pumping).
+  - Added remote `getLastError()` diagnostics in `ICallAudioService.aidl` and `ShizukuAudioManager.kt`.
+- **Minor Cleanup**
+  - Updated cosmetic LID log messages in `SpokenLanguageDetector.kt` and `CallAsrPipeline.kt` to accurately reflect Whisper Base/Tiny instead of hardcoding Whisper Tiny.
+
+### Verified On-Device Benchmarks (`RMX3660` · Snapdragon 695 5G · 6 GB RAM · Android 15)
+| Metric | Measured Value |
+| :--- | :--- |
+| **Whisper Base INT8 LID (one-shot)** | **2.1 – 2.7 s** (native RAM freed immediately after detection) |
+| **CTC Model + TEN VAD Init** | **1.16 s** (`ml`) · **1.88 s** warm (`en`) · **2.49 s** cold (`en`) · TEN VAD: **9 – 24 ms** |
+| **Active Call ASR RAM (`TOTAL PSS`)** | **~322 MB** (`329,578 KB`, native heap ~216 MB) |
+| **Post-Call Idle RAM (`TOTAL PSS`)** | **~108 MB** (`110,168 KB`, native heap ~17 MB — clean native release) |
+| **Live Malayalam Utterance Interval** | **~170 ms** between finalized segments over `VOICE_DOWNLINK` |
+
+### Setting Up External ASR Models on a Phone (Required for Multi-Lang + Auto LID)
+Large `.onnx` and `.aar` binaries are excluded from Git via `.gitignore` (`app/libs/sherpa-onnx-*.aar`, `app/src/main/assets/asr-en-20m/*.onnx`, `app/models-staging/`).
+
+Place these files in `/sdcard/Android/data/com.example.scamguard/files/asr-models/` via `adb push` (no root required):
+- `ten-vad.onnx` (from `https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models` — **must** be the Sherpa-ONNX metadata build, 332 KB)
+- `tokens.txt` (shared ML/HI vocab from `parismitaglobalsolutions/indicconformer-sherpa-onnx`)
+- `en/model.int8.onnx` & `en/tokens.txt` (from `parismitaglobalsolutions/indicconformer-sherpa-onnx`)
+- `ml/model.int8.onnx` (from `parismitaglobalsolutions/indicconformer-sherpa-onnx`)
+- `hi/model.int8.onnx` (from `parismitaglobalsolutions/indicconformer-sherpa-onnx`)
+- `lid/base-encoder.int8.onnx` & `lid/base-decoder.int8.onnx` (from `csukuangfj/sherpa-onnx-whisper-base`)
+
+### New / Updated ASR Files
+```text
+app/src/main/
+├── aidl/com/example/scamguard/asr/ICallAudioService.aidl
+└── java/com/example/scamguard/asr/
+    ├── AsrLanguage.kt               # EN/ML/HI/TEN VAD/LID file resolution & strict ISO mapping
+    ├── AsrSessionManager.kt         # Thread-safe StateFlow UI state & transcript history
+    ├── CallAsrPipeline.kt           # 3-tier backpressure-safe pipeline + TEN VAD LID & replay
+    ├── NlpTranscriptContract.kt     # Decoupled Phase II NLP contract & StubNlpConsumer
+    ├── SherpaAsrEngine.kt           # OfflineNemoEncDecCtc + TEN VAD + Zipformer 20M fallback
+    ├── ShizukuAudioManager.kt       # Shizuku lifecycle, bind timeout, remote error bridge
+    ├── ShizukuDownlinkService.kt    # VOICE_DOWNLINK capture with com.android.shell attribution
+    └── SpokenLanguageDetector.kt    # One-shot Whisper Base/Tiny INT8 LID with immediate release
+```
+
+---
+
 # 🛡️ ScamGuard AI — Smart Android Dialer & Telecom Fraud Protection
 
 **ScamGuard AI** is a privacy-preserving, Material You dark-themed replacement Default Phone Dialer (`ROLE_DIALER`) and In-Call application for Android. It replaces the default phone application to provide proactive caller reputation, crowdsourced spam blocking, built-in call recording with an interactive media player, and a context-aware call management experience—while remaining architecturally ready for real-time on-device Edge AI threat detection.

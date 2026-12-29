@@ -15,3 +15,4 @@
 local.properties
 app/libs/sherpa-onnx-*.aar
 app/src/main/assets/asr-en-20m/*.onnx
+app/models-staging/

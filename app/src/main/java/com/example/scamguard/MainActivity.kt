@@ -56,6 +56,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.example.scamguard.asr.AsrLanguage
 import com.example.scamguard.asr.AsrSessionManager
 import com.example.scamguard.asr.CallAsrPipeline
 import com.example.scamguard.asr.SherpaAsrEngine
@@ -113,7 +114,7 @@ class MainActivity : AppCompatActivity() {
     private val shieldRowItems = mutableListOf<DialerRowItem>()
     private var transcripterAdapter: BaseAdapter? = null
 
-    private val selfTestAsrEngine by lazy { SherpaAsrEngine(applicationContext.assets) }
+    private val selfTestAsrEngine by lazy { SherpaAsrEngine(applicationContext) }
     private val selfTestNlpConsumer by lazy { StubNlpConsumer() }
     private val selfTestAsrPipeline by lazy {
         CallAsrPipeline(
@@ -2678,20 +2679,48 @@ class MainActivity : AppCompatActivity() {
             binding.tvLivePartialStream.text = "Transcript history cleared. Ready for offline ASR."
         }
 
-        binding.btnTranscripterLang.text = "🌐 Model: English (en)"
+        refreshTranscripterLanguageButton(AsrSessionManager.state.value)
+
         binding.btnTranscripterLang.setOnClickListener {
-            Toast.makeText(
-                this,
-                "Using bundled offline Sherpa-ONNX Zipformer 20M (English).",
-                Toast.LENGTH_SHORT
-            ).show()
+            val asrState = AsrSessionManager.state.value
+            if (ScamGuardInCallService.hasLiveCall() || (asrState.isRunning && asrState.isAutoLanguageMode)) {
+                Toast.makeText(
+                    this,
+                    "Calls automatically detect caller language (EN/ML/HI). Manual selection applies off-call.",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
+
+            val languages = AsrLanguage.entries
+            val labels = languages.map { lang ->
+                val status = if (AsrLanguage.isAvailable(this, lang)) "✓ Ready" else "Missing file"
+                "${lang.displayName} (${lang.code}) — $status"
+            }.toTypedArray()
+
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Manual Off-Call ASR Language")
+                .setItems(labels) { _, which ->
+                    val chosen = languages[which]
+                    AsrLanguage.setSelected(this, chosen)
+                    refreshTranscripterLanguageButton(AsrSessionManager.state.value)
+                    val msg = if (AsrLanguage.isAvailable(this, chosen)) {
+                        "Off-call ASR set to ${chosen.engineLabel} + TEN VAD (calls use Auto)"
+                    } else {
+                        "${chosen.displayName} model file not found yet; using English fallback."
+                    }
+                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                }
+                .show()
         }
 
-        binding.btnTranscripterMode.text = "🎯 Offline Zipformer"
+        binding.btnTranscripterMode.text = "🎯 TEN VAD + CTC"
         binding.btnTranscripterMode.setOnClickListener {
             val activeTier = AsrSessionManager.state.value.activeTier?.displayLabel
                 ?: if (ShizukuAudioManager.hasShizukuPermission()) "Shizuku Ready" else "Speaker Mic Fallback"
-            Toast.makeText(this, "Capture mode: $activeTier", Toast.LENGTH_SHORT).show()
+            val vadReady = if (AsrLanguage.resolveTenVadFile(this) != null) "TEN VAD ON" else "TEN VAD missing"
+            val lidReady = if (AsrLanguage.isLidAvailable(this)) "Auto LID ON" else "Auto LID missing"
+            Toast.makeText(this, "$vadReady • $lidReady • Capture: $activeTier", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -2773,6 +2802,13 @@ class MainActivity : AppCompatActivity() {
                             "Offline ASR"
                         }
 
+                        binding.btnTranscripterMode.text = if (asrState.isAutoLanguageMode && asrState.isRunning) {
+                            "🔄 Auto Call LID"
+                        } else {
+                            "🎯 TEN VAD + CTC"
+                        }
+                        refreshTranscripterLanguageButton(asrState)
+
                         val isSelfTesting = asrState.isRunning && selfTestAsrPipeline.isSelfTestActive()
                         binding.btnToggleAsrSelfTest.text = if (isSelfTesting) {
                             "Stop ASR Mic Test"
@@ -2794,20 +2830,40 @@ class MainActivity : AppCompatActivity() {
                         } else {
                             "Status: ${asrState.statusMessage} • Mode: $tierLabel"
                         }
+                        val manualLangName = AsrLanguage.getSelected(this@MainActivity).displayName
                         if (asrState.partialText.isNotBlank() || asrState.latestUtterance.isNotBlank()) {
                             val live = asrState.partialText.ifBlank { asrState.latestUtterance }
                             binding.tvAsrSelfTestTranscript.text = live
                             binding.tvLivePartialStream.text = live
                         } else if (!asrState.isRunning) {
                             binding.tvAsrSelfTestTranscript.text =
-                                "Tap Start ASR Mic Test and speak English to verify offline transcription."
+                                "Off-call manual: $manualLangName • Calls auto-detect EN/ML/HI."
+                        } else if (asrState.isDetectingLanguage) {
+                            binding.tvAsrSelfTestTranscript.text =
+                                "Listening... detecting caller language (EN/ML/HI)..."
                         } else {
-                            binding.tvAsrSelfTestTranscript.text = "Listening... speak clearly in English."
+                            binding.tvAsrSelfTestTranscript.text =
+                                "Listening... speak clearly in ${asrState.activeLanguageLabel.ifBlank { manualLangName }}."
                         }
                     }
                 }
             }
         }
+    }
+
+    private fun refreshTranscripterLanguageButton(asrState: AsrSessionManager.AsrUiState) {
+        if (ScamGuardInCallService.hasLiveCall() || (asrState.isRunning && asrState.isAutoLanguageMode)) {
+            binding.btnTranscripterLang.text = when {
+                asrState.isDetectingLanguage -> "🔄 Auto: Detecting…"
+                asrState.activeLanguageLabel.isNotBlank() -> "🔄 ${asrState.activeLanguageLabel}"
+                else -> "🔄 Auto (Call)"
+            }
+            return
+        }
+        val selected = AsrLanguage.getSelected(this)
+        val ready = AsrLanguage.isAvailable(this, selected)
+        val suffix = if (ready) "" else " (fallback)"
+        binding.btnTranscripterLang.text = "🌐 ${selected.displayName}$suffix ▾"
     }
 
     private fun showShizukuSetupDialog() {

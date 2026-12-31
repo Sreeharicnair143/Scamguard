@@ -105,9 +105,23 @@
                 android:gravity="end"
                 android:singleLine="true"
                 android:ellipsize="end"
-                android:text="Offline Zipformer"
+                android:text="Auto EN/ML/HI"
                 android:textColor="#94A3B8"
                 android:textSize="10.5sp" />
+
+            <TextView
+                android:id="@+id/btnAsrRedetectLang"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:paddingHorizontal="7dp"
+                android:paddingVertical="2dp"
+                android:text="↻"
+                android:contentDescription="Re-detect caller language"
+                android:textColor="#BAE6FD"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
 
         <TextView

@@ -58,6 +58,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.scamguard.asr.AsrLanguage
 import com.example.scamguard.asr.AsrSessionManager
+import com.example.scamguard.asr.CallLanguagePair
 import com.example.scamguard.asr.CallAsrPipeline
 import com.example.scamguard.asr.SherpaAsrEngine
 import com.example.scamguard.asr.ShizukuAudioManager
@@ -2684,9 +2685,10 @@ class MainActivity : AppCompatActivity() {
         binding.btnTranscripterLang.setOnClickListener {
             val asrState = AsrSessionManager.state.value
             if (ScamGuardInCallService.hasLiveCall() || (asrState.isRunning && asrState.isAutoLanguageMode)) {
+                val activePair = AsrLanguage.getCallPair(this)
                 Toast.makeText(
                     this,
-                    "Calls automatically detect caller language (EN/ML/HI). Manual selection applies off-call.",
+                    "Calls auto-switch within ${activePair.displayLabel}. Manual selection applies off-call.",
                     Toast.LENGTH_SHORT
                 ).show()
                 return@setOnClickListener
@@ -2703,9 +2705,11 @@ class MainActivity : AppCompatActivity() {
                 .setItems(labels) { _, which ->
                     val chosen = languages[which]
                     AsrLanguage.setSelected(this, chosen)
+                    val pair = AsrLanguage.getCallPair(this)
                     refreshTranscripterLanguageButton(AsrSessionManager.state.value)
+                    refreshCallPairButton(AsrSessionManager.state.value)
                     val msg = if (AsrLanguage.isAvailable(this, chosen)) {
-                        "Off-call ASR set to ${chosen.engineLabel} + TEN VAD (calls use Auto)"
+                        "Off-call: ${chosen.displayName} • Calls pair: ${pair.displayLabel}"
                     } else {
                         "${chosen.displayName} model file not found yet; using English fallback."
                     }
@@ -2714,13 +2718,13 @@ class MainActivity : AppCompatActivity() {
                 .show()
         }
 
-        binding.btnTranscripterMode.text = "🎯 TEN VAD + CTC"
+        refreshCallPairButton(AsrSessionManager.state.value)
         binding.btnTranscripterMode.setOnClickListener {
-            val activeTier = AsrSessionManager.state.value.activeTier?.displayLabel
-                ?: if (ShizukuAudioManager.hasShizukuPermission()) "Shizuku Ready" else "Speaker Mic Fallback"
-            val vadReady = if (AsrLanguage.resolveTenVadFile(this) != null) "TEN VAD ON" else "TEN VAD missing"
-            val lidReady = if (AsrLanguage.isLidAvailable(this)) "Auto LID ON" else "Auto LID missing"
-            Toast.makeText(this, "$vadReady • $lidReady • Capture: $activeTier", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                "Calls auto-lock to EN+ML or EN+HI from the caller's first Indian language (Whisper Base LID).",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -2802,11 +2806,7 @@ class MainActivity : AppCompatActivity() {
                             "Offline ASR"
                         }
 
-                        binding.btnTranscripterMode.text = if (asrState.isAutoLanguageMode && asrState.isRunning) {
-                            "🔄 Auto Call LID"
-                        } else {
-                            "🎯 TEN VAD + CTC"
-                        }
+                        refreshCallPairButton(asrState)
                         refreshTranscripterLanguageButton(asrState)
 
                         val isSelfTesting = asrState.isRunning && selfTestAsrPipeline.isSelfTestActive()
@@ -2837,10 +2837,10 @@ class MainActivity : AppCompatActivity() {
                             binding.tvLivePartialStream.text = live
                         } else if (!asrState.isRunning) {
                             binding.tvAsrSelfTestTranscript.text =
-                                "Off-call manual: $manualLangName • Calls auto-detect EN/ML/HI."
+                                "Off-call: $manualLangName • Calls auto-lock EN+ML or EN+HI."
                         } else if (asrState.isDetectingLanguage) {
                             binding.tvAsrSelfTestTranscript.text =
-                                "Listening... detecting caller language (EN/ML/HI)..."
+                                "Listening... detecting caller language (Whisper Base)..."
                         } else {
                             binding.tvAsrSelfTestTranscript.text =
                                 "Listening... speak clearly in ${asrState.activeLanguageLabel.ifBlank { manualLangName }}."
@@ -2848,6 +2848,18 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun refreshCallPairButton(asrState: AsrSessionManager.AsrUiState) {
+        binding.btnTranscripterMode.text = if (asrState.isAutoLanguageMode && asrState.isRunning) {
+            when {
+                asrState.activeLanguageLabel.contains("EN+ML") -> "🔄 EN + ML"
+                asrState.activeLanguageLabel.contains("EN+HI") -> "🔄 EN + HI"
+                else -> "🔄 Auto EN+?"
+            }
+        } else {
+            "🔄 Auto Pair LID"
         }
     }
 

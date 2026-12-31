@@ -341,6 +341,10 @@ class ScamGuardInCallService : InCallService() {
             instance?.refreshCurrentCallPresentation()
         }
 
+        fun requestAsrLanguageRedetect() {
+            instance?.callAsrPipeline?.requestLanguageRedetect()
+        }
+
         fun sendDtmfKey(digit: Char) {
             currentCall?.playDtmfTone(digit)
             currentCall?.stopDtmfTone()

@@ -279,6 +279,10 @@ class InCallActivity : AppCompatActivity() {
             strokeColor = Color.parseColor("#2563EB"),
             strokeWidthDp = 1
         )
+        binding.btnAsrRedetectLang.background = makeRippleButtonDrawable(
+            Color.parseColor("#1E3A8A"),
+            radiusDp = 999
+        )
         binding.tvAsrTierBadge.background = makeRoundedDrawable(
             Color.parseColor("#172554"),
             radiusDp = 999
@@ -420,6 +424,11 @@ class InCallActivity : AppCompatActivity() {
             showActiveCallMoreMenu()
         }
 
+        binding.btnAsrRedetectLang.setOnClickListener {
+            ScamGuardInCallService.requestAsrLanguageRedetect()
+            Toast.makeText(this, "Re-checking caller language…", Toast.LENGTH_SHORT).show()
+        }
+
         binding.btnMergeCalls.setOnClickListener {
             ScamGuardInCallService.mergeActiveCalls { _, message ->
                 Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -461,6 +470,12 @@ class InCallActivity : AppCompatActivity() {
                     } else {
                         "ASR: Idle"
                     }
+                    binding.btnAsrRedetectLang.visibility =
+                        if (asrState.isRunning && asrState.isAutoLanguageMode && !asrState.isDetectingLanguage) {
+                            View.VISIBLE
+                        } else {
+                            View.GONE
+                        }
                     val srcText = asrState.audioSourceLabel.ifBlank { tierLabel }
                     binding.tvAsrStatusHint.text = if (asrState.isRunning) {
                         if (asrState.isDetectingLanguage) {

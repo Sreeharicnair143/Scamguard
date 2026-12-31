@@ -8,11 +8,14 @@ import com.k2fsa.sherpa.onnx.SpokenLanguageIdentificationConfig
 import com.k2fsa.sherpa.onnx.SpokenLanguageIdentificationWhisperConfig
 
 /**
- * On-demand Spoken Language Identification powered by Sherpa-ONNX 2.0.4 Whisper Tiny INT8.
+ * Spoken Language Identification powered by **Whisper Base INT8** (`lid/base-encoder.int8.onnx`
+ * + `lid/base-decoder.int8.onnx`, falling back to Whisper Tiny if Base is absent).
  *
- * Loads only for the initial ~2-3 seconds of a live call, classifies the incoming caller's
- * language (`en` / `ml` / `hi`), and IMMEDIATELY releases native C++ memory before the
- * selected CTC transcription model is loaded so peak RAM stays ~322 MB PSS on 6 GB phones.
+ * Uses strict 2-language pair mapping ([AsrLanguage.mapIsoForPair]):
+ * - In [CallLanguagePair.EN_ML] mode: Hindi is NEVER selected (every Indic code maps to Malayalam).
+ * - In [CallLanguagePair.EN_HI] mode: Malayalam is NEVER selected (every Indic code maps to Hindi).
+ * - Non-Indic noise codes (`ar`, `ja`, `pl`, `ru`, `fr`, `tr`, `la`) return `null` so the router
+ *   holds the last valid language inside the active pair.
  *
  * Holds ONLY `applicationContext` (zero Activity/View references — LeakCanary safe).
  */
@@ -32,28 +35,102 @@ class SpokenLanguageDetector(context: Context) {
     private val appContext = context.applicationContext
 
     @Volatile
-    private var activeIdentifier: SpokenLanguageIdentification? = null
+    private var warmIdentifier: SpokenLanguageIdentification? = null
 
-    fun isModelAvailable(): Boolean = AsrLanguage.isLidAvailable(appContext)
+    @Volatile
+    private var warmModelTag: String = "Whisper"
 
-    /**
-     * Runs one-shot language detection on [samples] and frees native Whisper Tiny memory
-     * immediately before returning.
-     */
+    fun isModelAvailable(): Boolean = AsrLanguage.resolveLidFiles(appContext) != null
+
+    fun isLoaded(): Boolean = warmIdentifier != null
+
     @Synchronized
-    fun detectAndRelease(samples: FloatArray, sampleRate: Int = 16000): DetectionResult? {
-        if (samples.isEmpty()) return null
+    fun preload(): Boolean {
+        if (warmIdentifier != null) return true
         val files = AsrLanguage.resolveLidFiles(appContext) ?: run {
-            Log.w(TAG, "Whisper Tiny LID files not found in asr-models/lid/")
-            return null
+            Log.w(TAG, "Whisper Base LID files not found in asr-models/lid/")
+            return false
+        }
+        val startMs = SystemClock.elapsedRealtime()
+        return try {
+            val (encoderFile, decoderFile) = files
+            val modelTag = if (encoderFile.name.startsWith("base")) "Whisper Base" else "Whisper Tiny"
+            Log.i(TAG, "Preloading $modelTag LID (warm): enc=${encoderFile.name} dec=${decoderFile.name}")
+            val config = SpokenLanguageIdentificationConfig(
+                whisper = SpokenLanguageIdentificationWhisperConfig(
+                    encoder = encoderFile.absolutePath,
+                    decoder = decoderFile.absolutePath,
+                    tailPaddings = -1
+                ),
+                numThreads = NUM_THREADS,
+                debug = false,
+                provider = "cpu"
+            )
+            warmIdentifier = SpokenLanguageIdentification(assetManager = null, config = config)
+            warmModelTag = modelTag
+            Log.i(TAG, "$modelTag LID preloaded in ${SystemClock.elapsedRealtime() - startMs} ms")
+            true
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to preload LID: ${t.javaClass.simpleName}: ${t.message}", t)
+            warmIdentifier = null
+            false
+        }
+    }
+
+    @Synchronized
+    fun detectWarm(
+        samples: FloatArray,
+        pair: CallLanguagePair?,
+        sampleRate: Int = 16000
+    ): DetectionResult? {
+        if (samples.isEmpty()) return null
+        val lid = warmIdentifier ?: run {
+            if (!preload()) return null
+            warmIdentifier ?: return null
         }
 
+        val startMs = SystemClock.elapsedRealtime()
+        return try {
+            val stream = lid.createStream()
+            val rawLang = try {
+                stream.acceptWaveform(samples, sampleRate)
+                lid.compute(stream).trim().lowercase()
+            } finally {
+                try {
+                    stream.release()
+                } catch (_: Throwable) {}
+            }
+            val mapped = if (pair != null) {
+                AsrLanguage.mapIsoForPair(rawLang, pair)
+            } else {
+                AsrLanguage.mapIsoOpen(rawLang)
+            }
+            val elapsed = SystemClock.elapsedRealtime() - startMs
+            val modeLabel = pair?.displayLabel ?: "OPEN"
+            Log.i(
+                TAG,
+                "[$warmModelTag LID | $modeLabel] raw=\"$rawLang\" -> ${mapped?.displayName ?: "hold"} in $elapsed ms (${samples.size} samples)"
+            )
+            DetectionResult(rawIsoCode = rawLang, mappedLanguage = mapped, latencyMs = elapsed)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Warm LID compute failed: ${t.javaClass.simpleName}: ${t.message}", t)
+            null
+        }
+    }
+
+    @Synchronized
+    fun detectAndRelease(
+        samples: FloatArray,
+        pair: CallLanguagePair?,
+        sampleRate: Int = 16000
+    ): DetectionResult? {
+        if (samples.isEmpty()) return null
+        val files = AsrLanguage.resolveLidFiles(appContext) ?: return null
         val startMs = SystemClock.elapsedRealtime()
         var lid: SpokenLanguageIdentification? = null
         return try {
             val (encoderFile, decoderFile) = files
             val modelTag = if (encoderFile.name.startsWith("base")) "Whisper Base" else "Whisper Tiny"
-            Log.i(TAG, "Loading $modelTag LID: enc=${encoderFile.name} dec=${decoderFile.name} samples=${samples.size}")
             val config = SpokenLanguageIdentificationConfig(
                 whisper = SpokenLanguageIdentificationWhisperConfig(
                     encoder = encoderFile.absolutePath,
@@ -65,8 +142,6 @@ class SpokenLanguageDetector(context: Context) {
                 provider = "cpu"
             )
             lid = SpokenLanguageIdentification(assetManager = null, config = config)
-            activeIdentifier = lid
-
             val stream = lid.createStream()
             val rawLang = try {
                 stream.acceptWaveform(samples, sampleRate)
@@ -76,29 +151,36 @@ class SpokenLanguageDetector(context: Context) {
                     stream.release()
                 } catch (_: Throwable) {}
             }
-
-            val mapped = AsrLanguage.fromDetectedIsoCode(rawLang)
+            val mapped = if (pair != null) {
+                AsrLanguage.mapIsoForPair(rawLang, pair)
+            } else {
+                AsrLanguage.mapIsoOpen(rawLang)
+            }
             val elapsed = SystemClock.elapsedRealtime() - startMs
-            Log.i(TAG, "[$modelTag LID] raw=\"$rawLang\" -> mapped=${mapped?.displayName ?: "fallback"} in ${elapsed} ms")
+            val modeLabel = pair?.displayLabel ?: "OPEN"
+            Log.i(
+                TAG,
+                "[$modelTag LID | $modeLabel] raw=\"$rawLang\" -> ${mapped?.displayName ?: "hold"} in $elapsed ms"
+            )
             DetectionResult(rawIsoCode = rawLang, mappedLanguage = mapped, latencyMs = elapsed)
         } catch (t: Throwable) {
-            Log.e(TAG, "SpokenLanguageIdentification failed: ${t.javaClass.simpleName}: ${t.message}", t)
+            Log.e(TAG, "Whisper LID failed: ${t.javaClass.simpleName}: ${t.message}", t)
             null
         } finally {
             try {
                 lid?.release()
             } catch (_: Throwable) {}
-            activeIdentifier = null
-            Log.i(TAG, "LID native resources released")
         }
     }
 
+    @Synchronized
     fun release() {
         try {
-            activeIdentifier?.release()
+            warmIdentifier?.release()
         } catch (_: Throwable) {
         } finally {
-            activeIdentifier = null
+            warmIdentifier = null
+            Log.i(TAG, "Warm LID native resources released")
         }
     }
 }

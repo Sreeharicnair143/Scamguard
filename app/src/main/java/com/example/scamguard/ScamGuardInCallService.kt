@@ -1054,7 +1054,7 @@ class ScamGuardInCallService : InCallService() {
             .setOngoing(true)
             .setAutoCancel(false)
             .setColorized(true)
-            .setColor(Color.parseColor(if (isKnownSpam) "#450A0A" else "#13233F"))
+            .setColor(ContextCompat.getColor(this, if (isKnownSpam) R.color.sg_notif_spam else R.color.sg_notif_safe))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setSortKey("00_ACTIVE_CALL")
             .setWhen(effectiveWhenMs)
@@ -1245,11 +1245,14 @@ class ScamGuardInCallService : InCallService() {
         val canvas = Canvas(bitmap)
 
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = when {
-                isDanger -> Color.parseColor("#DC2626")
-                isTrusted -> Color.parseColor("#16A34A")
-                else -> Color.parseColor("#2563EB")
-            }
+            color = ContextCompat.getColor(
+                this@ScamGuardInCallService,
+                when {
+                    isDanger -> R.color.sg_notif_avatar_spam
+                    isTrusted -> R.color.sg_notif_avatar_safe
+                    else -> R.color.sg_notif_avatar_unknown
+                }
+            )
         }
         val radius = size / 2f
         canvas.drawCircle(radius, radius, radius, bgPaint)

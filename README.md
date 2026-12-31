@@ -1,10 +1,32 @@
-## 🆕 Latest Updates (December 2026) — Beginner-Friendly Guide, Multi-Language Live Transcription & Shizuku
+## 🆕 Latest Updates (December 2026) — Sentinel Dialer UI/UX Overhaul, Swipe Call Screen & Offline Multilingual ASR
 
-ScamGuard AI can now **listen to live phone calls completely offline** (no internet, no cloud server, no data leaving your phone) and turn the caller's voice into text in **English, Malayalam, or Hindi**.
+### 🎨 Sentinel Dialer UI/UX & Material 3 `DayNight` Overhaul
+- **Custom Brand Identity (Light, Dark & System):** Replaced hardcoded dark-navy styling and UI emojis with a tailored Material 3 **`DayNight.NoActionBar`** Teal-Slate / Emerald-Shield palette (`values/colors.xml` + `values-night/colors.xml` + `values/attrs.xml`) and **39 uniform 24dp vector drawables** (`ic_*.xml`). Switch themes instantaneously from the search bar **`⋮`** menu (**System / Light / Dark**), persisted across cold launches via `ScamGuardApp` + `ThemeManager`.
+- **Clean 4-Destination Navigation:** Reorganized the bottom bar into **Recents**, **Contacts**, **ScamGuard** (segmented hub toggling between **Scam ID** and **Live Transcriber** — fixing the old `"Transcripter"` typo while preserving `EXTRA_OPEN_TAB` `1..5`), and **Keypad**.
+- **Smart Grouped Call Logs (`CallLogGrouper` & `RecentsAdapter`):**
+  - Groups consecutive same-day calls from the same normalized phone number with **`(N)`** count badges and date section headers (**`Today`**, **`Yesterday`**, **`Earlier this week`**, **`Older`**).
+  - Non-truncated timestamps, human-readable durations (`56m 33s`, never `3393s`), semantic coral tinting for missed/declined calls, and compact status pills (`Blocked`, `Spam`, `Rec`, `Verified`).
+  - Tap any row to smoothly expand an inline drawer (**Call**, **Message**, **History (`N`)**, **Block / Report** or **Contact Info**). **History (`N`)** opens a full bottom sheet listing every individual call in the burst with an inline **Play** button when a matching recording exists.
+- **Real Contact Photos & Lean Caching (`ContactPhotoLoader`):** Asynchronously loads contact thumbnails on `Dispatchers.IO` with a bounded **6 MB `LruCache`**, negative-hit caching, and `WeakReference` + tag checks (zero LeakCanary leaks).
+- **Upgraded Search, Favorites, Contacts & T9 Keypad:**
+  - Floating pill search bar with protection shield indicator, **Voice Search** (`RecognizerIntent`), and **Appearance & Quick Settings** bottom sheet (theme toggle, Default Dialer status, Shizuku status, offline ASR model summary).
+  - **Collapsible Favorites strip** (persists expanded/collapsed state) + searchable **Manage Favorites** bottom sheet (`+ Add`).
+  - Alphabetical **Contacts** list with Google account filter and **`+ New Contact`** FAB.
+  - Tactile **T9 Keypad** with haptics, live T9 contact suggestion strip, long-press `0` for `+`, tap display to copy / long-press to paste, long-press backspace to clear, and direct Caller ID lookup.
+- **Redesigned Incoming & Active Call Screen (`InCallActivity` & `SwipeCallSliderView`):**
+  - **Zero-dependency `SwipeCallSliderView`** (`app/src/main/java/com/example/scamguard/ui/SwipeCallSliderView.kt`): centered frosted glass track (`72dp`), `60dp` thumb (`76dp` hit-box), multi-touch-safe drag physics, `±72%` commit threshold, smooth emerald/coral tint & `0°→135°` hang-up icon morphing, `CLOCK_TICK` + `CONFIRM`/`REJECT` haptics, `OvershootInterpolator` spring-back, traveling idle chevrons, TalkBack custom actions, and full animator cleanup on stop/detach.
+  - **Threat-Reactive Atmospheric Backgrounds:** Layered radial gradients (`bg_incall_safe/unknown/suspicious/scam.xml`) fading to deep obsidian-slate (`#0A0F14`) tinted dynamically from `ScamIntelligenceRepo` (`Saved Contact`/`Verified Safe`, `Unknown Caller`, `Suspicious Caller`, `Likely Scam`/`Blocked Caller`).
+  - **Cutout & Capsule Inset Fix:** Uses `maxOf(systemBars.top, displayCutout.top) + 24dp` so the caller status pill clears camera punch-holes and ColorOS live capsules (`1 device`), while preserving the original comfortable one-handed vertical height of the answer/decline zone (`~96–99dp` center above `systemBars.bottom`).
+  - **Harmonized Active Call Screen:** Smooth `~220ms` crossfade on answer into a compact `92dp` avatar with live tabular timer, translucent **Live ASR Transcript** card (preserving `btnAsrRedetectLang`), secondary `Add Call` / `Merge Calls` pills, a 5-button frosted glass dock (**Mute**, **Keypad**, **Speaker**, **Record**, **Hold**), and a `68dp` **End Call** button. Strict lock-screen isolation (`singleInstance`, `finishAndRemoveTask()`) and zero-leak animator lifecycle preserved.
 
-### ✨ What Changed in Simple Terms
+---
+
+### ✨ Offline Multilingual Live Transcription & Shizuku
+
+ScamGuard AI can **listen to live phone calls completely offline** (no internet, no cloud server, no data leaving your phone) and turn the caller's voice into text in **English, Malayalam, or Hindi**.
+
 - **Automatic Language Detection on Calls:** When someone calls you, ScamGuard listens to the first ~2.5 seconds of their speech, automatically figures out whether they are speaking **English**, **Malayalam**, or **Hindi**, frees the detector from memory, and transcribes the call live (including the opening words it just heard).
-- **Manual Language Picker Off-Call (Tab 5 — Transcripter):** When you are *not* on a call, you can manually pick **English**, **Malayalam**, or **Hindi** to test your microphone offline (`Start ASR Mic Test`). During a real call, the app automatically switches to **Auto** mode.
+- **Manual Language Picker Off-Call (`ScamGuard → Live Transcriber`):** When you are *not* on a call, you can manually pick **English**, **Malayalam**, or **Hindi** to test your microphone offline (`Start Mic Test`). During a real call, the app automatically switches to **Auto** mode.
 - **Works in Both Earpiece & Speaker:** Using **Shizuku** (explained below), ScamGuard captures the caller's voice directly — whether you hold the phone to your ear or use speakerphone.
 - **Removed Old Zipformer 20M Fallback (-41.6 MB):** The older English-only fallback model bundled inside the app was deleted so the APK stays smaller and cleaner.
 
@@ -55,7 +77,7 @@ Measured on a real **Realme RMX3660** (Snapdragon 695 5G · **6 GB RAM** · Andr
 | What You Want to Do | Shizuku Required? |
 | :--- | :--- |
 | Build the project, use the dialer, contacts, SMS replies, call logs | **No** |
-| Test offline transcription in **Tab 5 (`Start ASR Mic Test`)** | **No** |
+| Test offline transcription in **ScamGuard → Live Transcriber (`Start Mic Test`)** | **No** |
 | Transcribe **live incoming phone calls** (earpiece + speaker) on Android 12–15 | **Yes** |
 
 ---
@@ -79,7 +101,7 @@ Follow these steps once on your Android phone (Android 11 or newer):
    - Tap **Developer options** inside Shizuku, go to **Wireless debugging → Pair device with pairing code**, and enter the **6-digit code** into the Shizuku notification.
    - Return to **Shizuku** and tap **Start**. Wait until it says **`Shizuku is running`**.
 5. **Grant Shizuku Permission to ScamGuard**
-   - Open **ScamGuard** → go to **Tab 5 (Transcripter)**.
+   - Open **ScamGuard** → go to **ScamGuard → Live Transcriber** (or tap **`⋮`** → **Shizuku Audio Helper**).
    - Tap **`Grant Shizuku`** and press **Allow always** on the popup.
    - The badge will turn green: **`Shizuku: Ready`**.
 
@@ -108,7 +130,7 @@ $dst = "/sdcard/Android/data/com.example.scamguard/files/asr-models"
 & $adb push app\models-staging\lid\base-encoder.int8.onnx "$dst/lid/base-encoder.int8.onnx"
 & $adb push app\models-staging\lid\base-decoder.int8.onnx "$dst/lid/base-decoder.int8.onnx"
 ```
-Once pushed, open **Tab 5 (Transcripter)** in ScamGuard, tap the language button, and confirm **English**, **Malayalam**, and **Hindi** all show **`✓ Ready`**.
+Once pushed, open **ScamGuard → Live Transcriber**, tap the language button, and confirm **English**, **Malayalam**, and **Hindi** all show **`Ready`**.
 
 #### 🤖 Alternative Method (Easiest): Let an AI Coding Agent Do It for You
 Don't want to download or run commands manually? Connect your phone via USB (with **USB debugging ON**), open this project in Android Studio / Antigravity / Cursor / Claude Code, and **copy-paste this prompt**:
@@ -245,18 +267,31 @@ A local threat-intelligence and contact management repository designed to evalua
 
 ```text
 app/src/main/
-├── AndroidManifest.xml                              # Permissions, ROLE_DIALER intents, InCallService & Receiver
+├── AndroidManifest.xml                              # Permissions, ROLE_DIALER intents, InCallActivity (Theme.Scamguard.InCall), InCallService & Receiver
+├── aidl/com/example/scamguard/asr/ICallAudioService.aidl
 ├── java/com/example/scamguard/
-│   ├── MainActivity.kt                              # Dialer UI, Search, Favorites, Filters, In-Call UI & Audio Player
-│   ├── ScamGuardInCallService.kt                    # Telecom InCallService, CallStyle Notifications, SMS & Recorder
+│   ├── ScamGuardApp.kt                              # Application entry point applying saved DayNight theme
+│   ├── ThemeManager.kt                              # System/Light/Dark mode, edge-to-edge helpers & duration formatter
+│   ├── ContactPhotoLoader.kt                        # Async Dispatchers.IO contact thumbnails (bounded 6 MB LruCache)
+│   ├── CallLogGrouper.kt                            # Consecutive same-day call grouping, date sections & T9 matching
+│   ├── RecentsAdapter.kt                            # Multi-view-type ListAdapter with inline expandable quick drawer
+│   ├── DialerListAdapters.kt                        # Contacts, Favorites, Manage Favorites, Shield, History, T9 & Transcript adapters
+│   ├── MainActivity.kt                              # 4-destination Sentinel Dialer UI, search, sheets, Hub & recording player
+│   ├── InCallActivity.kt                            # Isolated lock-screen caller UI, threat glow, pulse rings & active glass dock
+│   ├── ScamGuardInCallService.kt                    # Telecom InCallService, CallStyle Notifications, SMS, ASR & Recorder
 │   ├── CallNotificationActionReceiver.kt            # BroadcastReceiver for background notification call actions
-│   └── ScamIntelligenceRepo.kt                      # Caller ID lookup, Spam DB, Favorites & Recordings storage
+│   ├── ScamIntelligenceRepo.kt                      # Caller ID lookup, Spam DB, Favorites & Recordings storage
+│   ├── ScamThreatAnalyzer.kt                        # Keyword/coercion risk scorer
+│   ├── ui/
+│   │   └── SwipeCallSliderView.kt                   # Pure-Kotlin center-thumb swipe Answer/Decline slider with haptics
+│   └── asr/                                         # Offline Sherpa-ONNX CTC + TEN VAD + Whisper Base LID + Shizuku pipeline
 └── res/
-    ├── drawable/
-    │   ├── ic_call_answer.xml                       # Upright vector telephone handset icon
-    │   └── ic_call_end.xml                          # Tilted hang-up vector telephone handset icon
-    └── layout/
-        └── activity_main.xml                        # Main Dialer tabs & Full-Screen Incoming/Active Call layouts
+    ├── color/                                       # Material 3 DayNight selector state lists (chips, nav, toggles)
+    ├── drawable/                                    # 39 uniform 24dp vector icons, radial call backgrounds, dock & rings
+    ├── layout/                                      # activity_main, activity_in_call, item_*, sheet_* & dialog_* layouts
+    ├── menu/bottom_nav_menu.xml                     # 4-destination navigation menu
+    ├── values/                                      # attrs.xml, Light colors.xml, themes.xml & strings.xml
+    └── values-night/                                # Dark OLED-slate colors.xml & themes.xml
 ```
 
 ---
@@ -272,7 +307,7 @@ Follow these step-by-step instructions to set up, build, and run **ScamGuard AI*
 ### Step 1: Clone the Repository
 Open your terminal (or Git Bash / PowerShell) and run:
 ```bash
-git clone [https://github.com/Sreeharicnair143/Scamguard.git](https://github.com/Sreeharicnair143/Scamguard.git)
+git clone https://github.com/Sreeharicnair143/Scamguard.git
 cd Scamguard
 ```
 

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_recents"
+        android:icon="@drawable/ic_nav_recents"
+        android:title="@string/nav_recents" />
+    <item
+        android:id="@+id/nav_contacts"
+        android:icon="@drawable/ic_nav_contacts"
+        android:title="@string/nav_contacts" />
+    <item
+        android:id="@+id/nav_scamguard"
+        android:icon="@drawable/ic_nav_shield"
+        android:title="@string/nav_scamguard" />
+    <item
+        android:id="@+id/nav_keypad"
+        android:icon="@drawable/ic_nav_keypad"
+        android:title="@string/nav_keypad" />
+</menu>

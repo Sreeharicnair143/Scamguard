@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ScamGuard "Sentinel Dialer" — Dark Mode Semantic Palette (OLED-Friendly Charcoal-Slate) -->
+    <color name="sg_surface">#0E1216</color>
+    <color name="sg_surface_card">#161C22</color>
+    <color name="sg_surface_container_low">#13181E</color>
+    <color name="sg_surface_container">#1B232B</color>
+    <color name="sg_surface_container_high">#1F2730</color>
+    <color name="sg_surface_container_highest">#28323D</color>
+
+    <color name="sg_outline">#3B4856</color>
+    <color name="sg_outline_variant">#252F3A</color>
+
+    <color name="sg_on_surface">#F1F5F9</color>
+    <color name="sg_on_surface_variant">#94A3B8</color>
+    <color name="sg_on_surface_muted">#7C8EA3</color>
+
+    <color name="sg_primary">#2DD4BF</color>
+    <color name="sg_primary_pressed">#14B8A6</color>
+    <color name="sg_on_primary">#062925</color>
+    <color name="sg_primary_container">#133A38</color>
+    <color name="sg_on_primary_container">#99F6E4</color>
+
+    <color name="sg_secondary">#7EC4C0</color>
+    <color name="sg_on_secondary">#0A2625</color>
+    <color name="sg_secondary_container">#1E2E33</color>
+    <color name="sg_on_secondary_container">#BFEAE6</color>
+
+    <color name="sg_error">#F87171</color>
+    <color name="sg_on_error">#3B0A0A</color>
+    <color name="sg_error_container">#3B181C</color>
+    <color name="sg_on_error_container">#FCA5A5</color>
+
+    <color name="sg_warning">#FBBF24</color>
+    <color name="sg_warning_accent">#F59E0B</color>
+    <color name="sg_warning_container">#352711</color>
+    <color name="sg_on_warning_container">#FDE68A</color>
+
+    <color name="sg_success">#34D399</color>
+    <color name="sg_on_success">#042B1D</color>
+    <color name="sg_success_container">#113328</color>
+    <color name="sg_on_success_container">#6EE7B7</color>
+
+    <color name="sg_call_accept">#059669</color>
+    <color name="sg_call_reject">#DC2626</color>
+
+    <color name="sg_nav_bar">#141A20</color>
+    <color name="sg_ripple">#2B2DD4BF</color>
+    <color name="sg_ripple_on_filled">#33FFFFFF</color>
+    <color name="sg_favorite_star">#FBBF24</color>
+
+    <color name="sg_notif_safe">#113A38</color>
+    <color name="sg_notif_spam">#7F1D1D</color>
+    <color name="sg_notif_avatar_safe">#059669</color>
+    <color name="sg_notif_avatar_spam">#DC2626</color>
+    <color name="sg_notif_avatar_unknown">#14B8A6</color>
+    <color name="sg_white">#FFFFFF</color>
+
+    <!-- Harmonious Tonal Avatar Palette (Dark) -->
+    <color name="sg_avatar_bg_1">#133A38</color>
+    <color name="sg_avatar_fg_1">#99F6E4</color>
+    <color name="sg_avatar_bg_2">#1A2E4C</color>
+    <color name="sg_avatar_fg_2">#93C5FD</color>
+    <color name="sg_avatar_bg_3">#143326</color>
+    <color name="sg_avatar_fg_3">#86EFAC</color>
+    <color name="sg_avatar_bg_4">#352711</color>
+    <color name="sg_avatar_fg_4">#FDE68A</color>
+    <color name="sg_avatar_bg_5">#3B1C26</color>
+    <color name="sg_avatar_fg_5">#FDA4AF</color>
+    <color name="sg_avatar_bg_6">#23244A</color>
+    <color name="sg_avatar_fg_6">#C7D2FE</color>
+    <color name="sg_avatar_bg_7">#153042</color>
+    <color name="sg_avatar_fg_7">#7DD3FC</color>
+
+    <!-- Atmospheric Dark-Glass Caller Surface (consistent day & night for lock-screen legibility) -->
+    <color name="sg_incall_base">#0A0F14</color>
+    <color name="sg_incall_glow_safe">#103B36</color>
+    <color name="sg_incall_glow_unknown">#1B2834</color>
+    <color name="sg_incall_glow_suspicious">#3D290D</color>
+    <color name="sg_incall_glow_scam">#4B1218</color>
+    <color name="sg_incall_glass_fill">#24FFFFFF</color>
+    <color name="sg_incall_glass_dock">#1DFFFFFF</color>
+    <color name="sg_incall_glass_card">#1F121922</color>
+    <color name="sg_incall_glass_border">#2EFFFFFF</color>
+    <color name="sg_incall_glass_border_strong">#66F87171</color>
+    <color name="sg_incall_thumb_neutral">#F1F5F9</color>
+    <color name="sg_incall_thumb_icon_dark">#0D3B36</color>
+    <color name="sg_incall_text_primary">#F8FAFC</color>
+    <color name="sg_incall_text_secondary">#CBD5E1</color>
+    <color name="sg_incall_text_muted">#94A3B8</color>
+    <color name="sg_incall_accent_safe">#5EEAD4</color>
+    <color name="sg_incall_accent_unknown">#CBD5E1</color>
+    <color name="sg_incall_accent_suspicious">#FBBF24</color>
+    <color name="sg_incall_accent_scam">#F87171</color>
+    <color name="sg_incall_pill_safe_bg">#2910B981</color>
+    <color name="sg_incall_pill_unknown_bg">#24FFFFFF</color>
+    <color name="sg_incall_pill_suspicious_bg">#2DF59E0B</color>
+    <color name="sg_incall_pill_scam_bg">#38EF4444</color>
+    <color name="sg_incall_pill_safe_border">#4D5EEAD4</color>
+    <color name="sg_incall_pill_suspicious_border">#66FBBF24</color>
+    <color name="sg_incall_pill_scam_border">#88F87171</color>
+    <color name="sg_incall_answer">#059669</color>
+    <color name="sg_incall_decline">#DC2626</color>
+    <color name="sg_incall_active_btn">#0F766E</color>
+</resources>

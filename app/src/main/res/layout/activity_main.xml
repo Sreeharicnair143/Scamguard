@@ -1,558 +1,804 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/rootFrame"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
-    android:background="#0B0F17">
+    android:background="?attr/colorSurface"
+    android:orientation="vertical">
 
-    <!-- ========================================================= -->
-    <!-- SCREEN 1: PREMIUM GOOGLE-STYLE SCAMGUARD DIALER HOME      -->
-    <!-- ========================================================= -->
+    <!-- Top Chrome: Active Call Banner + Floating Pill Search Bar + Setup Banner -->
     <LinearLayout
-        android:id="@+id/layoutDialerHome"
+        android:id="@+id/topChromeContainer"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:visibility="visible">
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
-        <!-- Banner Shown When Viewing Transcripter or Dialer During an Active Call -->
+        <!-- Banner shown when browsing Dialer/Transcriber during an active call -->
         <LinearLayout
             android:id="@+id/bannerReturnToCall"
             android:layout_width="match_parent"
-            android:layout_height="42dp"
-            android:background="#15803D"
+            android:layout_height="44dp"
+            android:background="?attr/sgCallAccept"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
             android:gravity="center"
             android:orientation="horizontal"
             android:paddingHorizontal="16dp"
             android:visibility="gone">
 
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="8dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_call"
+                app:tint="@color/sg_white" />
+
             <TextView
                 android:id="@+id/tvReturnToCallText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="📞 Active call in progress • Tap to return to call controls"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:fontFamily="sans-serif-medium"
+                android:text="Active call • Tap to return to call"
+                android:textColor="@color/sg_white"
+                android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- 1. Floating Pill Search Bar (Google Phone Style) -->
-        <LinearLayout
+        <!-- Material 3 Floating Pill Search Bar -->
+        <com.google.android.material.card.MaterialCardView
             android:id="@+id/searchBarContainer"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:layout_marginBottom="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="16dp">
+            app:cardBackgroundColor="?attr/sgSurfaceCard"
+            app:cardCornerRadius="26dp"
+            app:cardElevation="1dp"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="🔍"
-                android:textSize="15sp"
-                android:layout_marginEnd="10dp" />
-
-            <EditText
-                android:id="@+id/etGlobalSearch"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@null"
-                android:hint="Search contacts &amp; places"
-                android:textColorHint="#8E9BAE"
-                android:textColor="#F1F5F9"
-                android:textSize="15.5sp"
-                android:singleLine="true"
-                android:imeOptions="actionSearch" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="6dp">
 
-            <TextView
-                android:id="@+id/btnClearSearch"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:gravity="center"
-                android:text="✕"
-                android:textColor="#94A3B8"
-                android:textSize="15sp"
-                android:visibility="gone" />
+                <ImageView
+                    android:id="@+id/ivSearchLeadingIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_marginEnd="10dp"
+                    android:contentDescription="Search"
+                    android:src="@drawable/ic_shield_check"
+                    app:tint="?attr/sgSuccess" />
 
-            <!-- Account Filter Avatar Chip -->
-            <TextView
-                android:id="@+id/btnAccountBadge"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:layout_marginStart="6dp"
-                android:gravity="center"
-                android:text="All"
-                android:textColor="#FFFFFF"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+                <EditText
+                    android:id="@+id/etGlobalSearch"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:hint="@string/search_hint"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:singleLine="true"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textColorHint="?attr/colorOnSurfaceVariant"
+                    android:textSize="15sp" />
 
-        <!-- Subtle Setup Banner (Auto-Hides Once Default Dialer is Set) -->
-        <LinearLayout
+                <ImageButton
+                    android:id="@+id/btnClearSearch"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Clear search"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_close"
+                    android:visibility="gone"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <ImageButton
+                    android:id="@+id/btnVoiceSearch"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Voice search"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_mic"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <ImageButton
+                    android:id="@+id/btnSettingsMenu"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Appearance and settings"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_more_vert"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Default Dialer / Permissions Setup Card (auto-hides once ready) -->
+        <com.google.android.material.card.MaterialCardView
             android:id="@+id/bannerPermissionsNeeded"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"
             android:layout_marginBottom="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="8dp"
-            android:visibility="gone">
+            android:visibility="gone"
+            app:cardBackgroundColor="?attr/colorPrimaryContainer"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="0dp">
 
-            <TextView
-                android:id="@+id/sample_text"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Set ScamGuard as Default Phone App"
-                android:textColor="#BAE6FD"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/btnSetupPermissions"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="5dp"
-                android:text="Enable"
-                android:textColor="#0B0F17"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- 2. Main Content Frame -->
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1">
-
-            <!-- TAB VIEW A: RECENTS & CONTACTS LIST -->
             <LinearLayout
-                android:id="@+id/layoutListContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="10dp">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="10dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_shield_alert"
+                    app:tint="?attr/colorOnPrimaryContainer" />
+
+                <TextView
+                    android:id="@+id/tvSetupBannerMessage"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Set ScamGuard as Default Phone App"
+                    android:textColor="?attr/colorOnPrimaryContainer"
+                    android:textSize="12.5sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSetupPermissions"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="14dp"
+                    android:text="Enable"
+                    android:textColor="?attr/colorOnPrimary"
+                    android:textSize="12sp"
+                    app:backgroundTint="?attr/colorPrimary"
+                    app:cornerRadius="17dp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+
+    <!-- Main 4-Destination Content Container -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- ======================================================= -->
+        <!-- DESTINATION 1: RECENTS (HOME)                           -->
+        <!-- ======================================================= -->
+        <FrameLayout
+            android:id="@+id/layoutRecentsContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="visible">
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:paddingHorizontal="12dp"
-                android:visibility="gone">
+                android:orientation="vertical">
 
-                <!-- FAVORITES QUICK-ACCESS STRIP -->
+                <!-- Horizontal Material 3 Filter Chips -->
+                <HorizontalScrollView
+                    android:id="@+id/scrollRecentsFilters"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipToPadding="false"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="6dp"
+                    android:scrollbars="none">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chipGroupRecentsFilters"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:chipSpacingHorizontal="8dp"
+                        app:selectionRequired="true"
+                        app:singleLine="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipFilterAll"
+                            style="@style/Widget.Scamguard.FilterChip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checked="true"
+                            android:text="All" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipFilterMissed"
+                            style="@style/Widget.Scamguard.FilterChip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Missed" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipFilterContacts"
+                            style="@style/Widget.Scamguard.FilterChip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Contacts" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipFilterNonSpam"
+                            style="@style/Widget.Scamguard.FilterChip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Non-Spam" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipFilterSpam"
+                            style="@style/Widget.Scamguard.FilterChip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Flagged" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipFilterRecordings"
+                            style="@style/Widget.Scamguard.FilterChip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Recordings" />
+                    </com.google.android.material.chip.ChipGroup>
+                </HorizontalScrollView>
+
+                <!-- Collapsible Favorites Strip -->
                 <LinearLayout
                     android:id="@+id/layoutFavoritesStripSection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingHorizontal="4dp"
-                    android:paddingTop="4dp"
-                    android:paddingBottom="6dp"
-                    android:visibility="visible">
+                    android:paddingTop="2dp">
 
                     <LinearLayout
+                        android:id="@+id/btnToggleFavorites"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
+                        android:layout_height="40dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackground"
                         android:gravity="center_vertical"
-                        android:layout_marginBottom="6dp">
+                        android:orientation="horizontal"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="12dp">
 
                         <TextView
+                            android:id="@+id/tvFavoritesHeader"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="0.02"
+                            android:text="Favorites"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="12.5sp" />
+
+                        <ImageView
+                            android:id="@+id/ivFavoritesChevron"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_marginStart="4dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_chevron_down"
+                            app:tint="?attr/colorOnSurfaceVariant" />
+
+                        <View
                             android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="FAVORITES"
-                            android:letterSpacing="0.06"
-                            android:textColor="#93C5FD"
-                            android:textSize="11.5sp"
-                            android:textStyle="bold" />
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
 
-                        <TextView
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnAddFavoriteQuick"
+                            style="@style/Widget.Material3.Button.TextButton"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:paddingHorizontal="12dp"
-                            android:paddingVertical="4dp"
-                            android:text="＋ Add"
-                            android:textColor="#A8C7FA"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
+                            android:layout_height="34dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="10dp"
+                            android:text="Add"
+                            android:textColor="?attr/colorPrimary"
+                            android:textSize="12.5sp"
+                            app:icon="@drawable/ic_add"
+                            app:iconPadding="4dp"
+                            app:iconSize="16dp"
+                            app:iconTint="?attr/colorPrimary" />
                     </LinearLayout>
 
-                    <HorizontalScrollView
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvFavorites"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:scrollbars="none">
-
-                        <LinearLayout
-                            android:id="@+id/containerFavoritesHorizontal"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical" />
-                    </HorizontalScrollView>
+                        android:clipToPadding="false"
+                        android:paddingHorizontal="12dp"
+                        android:paddingBottom="6dp" />
                 </LinearLayout>
 
-                <!-- RECENT CALL FILTER CHIPS -->
-                <HorizontalScrollView
-                    android:id="@+id/scrollRecentsFilters"
+                <!-- Grouped Recents RecyclerView -->
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:scrollbars="none"
-                    android:layout_marginVertical="4dp"
-                    android:visibility="gone">
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvRecents"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:paddingHorizontal="16dp"
+                        android:paddingTop="2dp"
+                        android:paddingBottom="88dp" />
 
                     <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="2dp">
-
-                        <TextView
-                            android:id="@+id/chipFilterAll"
-                            android:layout_width="wrap_content"
-                            android:layout_height="32dp"
-                            android:layout_marginEnd="6dp"
-                            android:gravity="center"
-                            android:paddingHorizontal="14dp"
-                            android:text="All"
-                            android:textColor="#F8FAFC"
-                            android:textSize="12.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/chipFilterMissed"
-                            android:layout_width="wrap_content"
-                            android:layout_height="32dp"
-                            android:layout_marginEnd="6dp"
-                            android:gravity="center"
-                            android:paddingHorizontal="14dp"
-                            android:text="Missed"
-                            android:textColor="#94A3B8"
-                            android:textSize="12.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/chipFilterContacts"
-                            android:layout_width="wrap_content"
-                            android:layout_height="32dp"
-                            android:layout_marginEnd="6dp"
-                            android:gravity="center"
-                            android:paddingHorizontal="14dp"
-                            android:text="Contacts"
-                            android:textColor="#94A3B8"
-                            android:textSize="12.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/chipFilterNonSpam"
-                            android:layout_width="wrap_content"
-                            android:layout_height="32dp"
-                            android:layout_marginEnd="6dp"
-                            android:gravity="center"
-                            android:paddingHorizontal="14dp"
-                            android:text="Non-Spam"
-                            android:textColor="#94A3B8"
-                            android:textSize="12.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/chipFilterSpam"
-                            android:layout_width="wrap_content"
-                            android:layout_height="32dp"
-                            android:layout_marginEnd="6dp"
-                            android:gravity="center"
-                            android:paddingHorizontal="14dp"
-                            android:text="Spam"
-                            android:textColor="#94A3B8"
-                            android:textSize="12.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/chipFilterRecordings"
-                            android:layout_width="wrap_content"
-                            android:layout_height="32dp"
-                            android:gravity="center"
-                            android:paddingHorizontal="14dp"
-                            android:text="Recordings"
-                            android:textColor="#94A3B8"
-                            android:textSize="12.5sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-                </HorizontalScrollView>
-
-                <!-- Account Filter Bar (Contacts Tab) -->
-                <LinearLayout
-                    android:id="@+id/layoutGoogleFilterBar"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingHorizontal="4dp"
-                    android:layout_marginVertical="4dp"
-                    android:visibility="gone">
-
-                    <TextView
-                        android:id="@+id/btnFilterAccount"
-                        android:layout_width="0dp"
-                        android:layout_height="34dp"
-                        android:layout_weight="1"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="14dp"
-                        android:text="All Contacts ▾"
-                        android:textColor="#A8C7FA"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/btnAddNewContact"
-                        android:layout_width="wrap_content"
-                        android:layout_height="34dp"
-                        android:layout_marginStart="8dp"
+                        android:id="@+id/layoutRecentsEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
                         android:gravity="center"
-                        android:paddingHorizontal="14dp"
-                        android:text="＋ Create Contact"
-                        android:textColor="#86EFAC"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
+                        android:orientation="vertical"
+                        android:paddingHorizontal="36dp"
+                        android:visibility="gone">
 
-                <TextView
-                    android:id="@+id/tvListHeader"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="8dp"
-                    android:paddingVertical="4dp"
-                    android:text="ALL CONTACTS"
-                    android:letterSpacing="0.06"
-                    android:textColor="#8E9BAE"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                        <ImageView
+                            android:id="@+id/ivRecentsEmptyIcon"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:alpha="0.55"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_nav_recents"
+                            app:tint="?attr/colorOnSurfaceVariant" />
 
-                <ListView
-                    android:id="@+id/listViewItems"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="6dp"
-                    android:clipToPadding="false"
-                    android:paddingBottom="12dp" />
+                        <TextView
+                            android:id="@+id/tvRecentsEmptyTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="No calls yet"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:id="@+id/tvRecentsEmptySubtitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center"
+                            android:text="Recent calls and ScamGuard checks will appear here."
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </FrameLayout>
             </LinearLayout>
 
-            <!-- TAB VIEW B: PREMIUM GOOGLE PIXEL-STYLE ROUNDED KEYPAD -->
+            <!-- Floating Keypad Shortcut FAB -->
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/fabOpenKeypad"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="16dp"
+                android:contentDescription="Open keypad"
+                android:src="@drawable/ic_nav_keypad"
+                app:backgroundTint="?attr/colorPrimary"
+                app:elevation="3dp"
+                app:tint="?attr/colorOnPrimary" />
+        </FrameLayout>
+
+        <!-- ======================================================= -->
+        <!-- DESTINATION 2: CONTACTS                                 -->
+        <!-- ======================================================= -->
+        <FrameLayout
+            android:id="@+id/layoutContactsContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
             <LinearLayout
-                android:id="@+id/layoutKeypadContainer"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/layoutContactsToolbar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="6dp">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnFilterAccount"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:maxWidth="220dp"
+                        android:ellipsize="end"
+                        android:singleLine="true"
+                        android:paddingHorizontal="14dp"
+                        android:text="All Contacts"
+                        android:textColor="?attr/colorOnSecondaryContainer"
+                        android:textSize="12.5sp"
+                        app:backgroundTint="?attr/colorSurfaceContainer"
+                        app:cornerRadius="12dp"
+                        app:icon="@drawable/ic_chevron_down"
+                        app:iconGravity="textEnd"
+                        app:iconPadding="4dp"
+                        app:iconSize="16dp"
+                        app:iconTint="?attr/colorOnSecondaryContainer" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/tvContactsCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvContacts"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:paddingHorizontal="16dp"
+                        android:paddingBottom="88dp" />
+
+                    <LinearLayout
+                        android:id="@+id/layoutContactsEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="36dp"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:alpha="0.55"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_nav_contacts"
+                            app:tint="?attr/colorOnSurfaceVariant" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="No contacts found"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:id="@+id/tvContactsEmptySubtitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center"
+                            android:text="Try a different search or create a new contact."
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </FrameLayout>
+            </LinearLayout>
+
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/fabAddContact"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="16dp"
+                android:contentDescription="Create contact"
+                android:src="@drawable/ic_person_add"
+                app:backgroundTint="?attr/colorPrimaryContainer"
+                app:elevation="3dp"
+                app:tint="?attr/colorOnPrimaryContainer" />
+        </FrameLayout>
+
+        <!-- ======================================================= -->
+        <!-- DESTINATION 3: SCAMGUARD HUB (SCAM ID + LIVE TRANSCRIBER) -->
+        <!-- ======================================================= -->
+        <LinearLayout
+            android:id="@+id/layoutScamGuardContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="4dp"
+            android:visibility="gone">
+
+            <!-- Clean Segmented Hub Switcher -->
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/toggleScamGuardHub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                app:checkedButton="@id/btnHubScamId"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnHubScamId"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/tab_scam_id"
+                    android:textColor="@color/selector_toggle_text"
+                    android:textSize="13sp"
+                    app:backgroundTint="@color/selector_toggle_bg"
+                    app:icon="@drawable/ic_shield_check"
+                    app:iconGravity="textStart"
+                    app:iconSize="16dp"
+                    app:iconTint="@color/selector_toggle_text"
+                    app:strokeColor="?attr/colorOutlineVariant" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnHubTranscriber"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/tab_live_transcriber"
+                    android:textColor="@color/selector_toggle_text"
+                    android:textSize="13sp"
+                    app:backgroundTint="@color/selector_toggle_bg"
+                    app:icon="@drawable/ic_nav_transcriber"
+                    app:iconGravity="textStart"
+                    app:iconSize="16dp"
+                    app:iconTint="@color/selector_toggle_text"
+                    app:strokeColor="?attr/colorOutlineVariant" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <!-- SUB-VIEW A: SCAM ID -->
+            <LinearLayout
+                android:id="@+id/layoutShieldSubView"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
                 android:orientation="vertical"
-                android:gravity="bottom"
-                android:paddingHorizontal="20dp"
-                android:paddingBottom="12dp"
                 android:visibility="visible">
 
-                <!-- Live Caller-ID / Contact Suggestion Pill Card -->
-                <LinearLayout
-                    android:id="@+id/cardCallerIdPreview"
+                <!-- Protection Status Hero Card -->
+                <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingHorizontal="16dp"
-                    android:paddingVertical="10dp"
-                    android:layout_marginBottom="8dp">
+                    app:cardBackgroundColor="?attr/sgSurfaceCard"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="?attr/colorOutlineVariant"
+                    app:strokeWidth="1dp">
 
-                    <TextView
-                        android:id="@+id/tvMatchedContact"
-                        android:layout_width="0dp"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Enter a number to call or check Caller ID"
-                        android:textColor="#A8C7FA"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
+                        android:orientation="vertical"
+                        android:padding="16dp">
 
-                    <TextView
-                        android:id="@+id/btnAddDialedToContact"
-                        android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <FrameLayout
+                                android:id="@+id/frameShieldHeroIcon"
+                                android:layout_width="44dp"
+                                android:layout_height="44dp"
+                                android:layout_marginEnd="12dp">
+
+                                <ImageView
+                                    android:id="@+id/ivShieldHeroIcon"
+                                    android:layout_width="24dp"
+                                    android:layout_height="24dp"
+                                    android:layout_gravity="center"
+                                    android:importantForAccessibility="no"
+                                    android:src="@drawable/ic_shield_check"
+                                    app:tint="?attr/sgSuccess" />
+                            </FrameLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:id="@+id/tvProtectionHeroTitle"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="Protection Active"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
+
+                                <TextView
+                                    android:id="@+id/tvProtectionHeroSubtitle"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:text="Offline Caller ID &amp; real-time AI shield ready"
+                                    android:textColor="?attr/colorOnSurfaceVariant"
+                                    android:textSize="12.5sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <!-- Status Pills Row -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/pillStatusDialer"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:layout_marginEnd="6dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="6dp"
+                                android:singleLine="true"
+                                android:ellipsize="end"
+                                android:text="Dialer: Active"
+                                android:textSize="11sp" />
+
+                            <TextView
+                                android:id="@+id/pillStatusAi"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:layout_marginEnd="6dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="6dp"
+                                android:singleLine="true"
+                                android:ellipsize="end"
+                                android:text="Offline AI"
+                                android:textSize="11sp" />
+
+                            <TextView
+                                android:id="@+id/pillStatusShizuku"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="6dp"
+                                android:singleLine="true"
+                                android:ellipsize="end"
+                                android:text="Shizuku"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Lookup Result Card -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardShieldLookup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    app:cardBackgroundColor="?attr/colorSurfaceContainer"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="4dp"
-                        android:text="＋ Save"
-                        android:textColor="#38BDF8"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        android:visibility="gone" />
-                </LinearLayout>
+                        android:orientation="vertical"
+                        android:padding="14dp">
 
-                <!-- Dialed Number Display -->
-                <TextView
-                    android:id="@+id/tvDialedNumber"
-                    android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:gravity="center"
-                    android:hint=""
-                    android:textColor="#F8FAFC"
-                    android:textSize="36sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:singleLine="true"
-                    android:layout_marginBottom="6dp" />
+                        <TextView
+                            android:id="@+id/tvShieldLookupResult"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:lineSpacingExtra="2dp"
+                            android:text="Search any number in the top bar to inspect spam risk, or tap a flagged entry below."
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
-                <!-- 4x3 Rounded Pill Keypad Grid -->
-                <GridLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:columnCount="3"
-                    android:rowCount="4"
-                    android:layout_marginBottom="14dp">
-
-                    <TextView android:id="@+id/key1" android:layout_width="0dp" android:layout_height="62dp" android:layout_columnWeight="1" android:layout_margin="5dp" android:gravity="center" android:text="1\n➿" android:lineSpacingExtra="-2dp" android:textColor="#F8FAFC" android:textSize="22sp" />
-                    <TextView android:id="@+id/key2" android:layout_width="0dp" android:layout_height="62dp" android:layout_columnWeight="1" android:layout_margin="5dp" android:gravity="center" android:text="2\nABC" android:lineSpacingExtra="-2dp" android:textColor="#F8FAFC" android:textSize="22sp" />
-                    <TextView android:id="@+id/key3" android:layout_width="0dp" android:layout_height="62dp" android:layout_columnWeight="1" android:layout_margin="5dp" android:gravity="center" android:text="3\nDEF" android:lineSpacingExtra="-2dp" android:textColor="#F8FAFC" android:textSize="22sp" />
-
-                    <TextView android:id="@+id/key4" android:layout_width="0dp" android:layout_height="62dp" android:layout_columnWeight="1" android:layout_margin="5dp" android:gravity="center" android:text="4\nGHI" android:lineSpacingExtra="-2dp" android:textColor="#F8FAFC" android:textSize="22sp" />
-                    <TextView android:id="@+id/key5" android:layout_width="0dp" android:layout_height="62dp" android:layout_columnWeight="1" android:layout_margin="5dp" android:gravity="center" android:text="5\nJKL" android:lineSpacingExtra="-2dp" android:textColor="#F8FAFC" android:textSize="22sp" />
-                    <TextView android:id="@+id/key6" android:layout_width="0dp" android:layout_height="62dp" android:layout_columnWeight="1" android:layout_margin="5dp" android:gravity="center" android:text="6\nMNO" android:lineSpacingExtra="-2dp" android:textColor="#F8FAFC" android:textSize="22sp" />
-
-                    <TextView android:id="@+id/key7" android:layout_width="0dp" android:layout_height="62dp" android:layout_columnWeight="1" android:layout_margin="5dp" android:gravity="center" android:text="7\nPQRS" android:lineSpacingExtra="-2dp" android:textColor="#F8FAFC" android:textSize="22sp" />
-                    <TextView android:id="@+id/key8" android:layout_width="0dp" android:layout_height="62dp" android:layout_columnWeight="1" android:layout_margin="5dp" android:gravity="center" android:text="8\nTUV" android:lineSpacingExtra="-2dp" android:textColor="#F8FAFC" android:textSize="22sp" />
-                    <TextView android:id="@+id/key9" android:layout_width="0dp" android:layout_height="62dp" android:layout_columnWeight="1" android:layout_margin="5dp" android:gravity="center" android:text="9\nWXYZ" android:lineSpacingExtra="-2dp" android:textColor="#F8FAFC" android:textSize="22sp" />
-
-                    <TextView android:id="@+id/keyStar" android:layout_width="0dp" android:layout_height="62dp" android:layout_columnWeight="1" android:layout_margin="5dp" android:gravity="center" android:text="＊" android:textColor="#F8FAFC" android:textSize="24sp" />
-                    <TextView android:id="@+id/key0" android:layout_width="0dp" android:layout_height="62dp" android:layout_columnWeight="1" android:layout_margin="5dp" android:gravity="center" android:text="0\n＋" android:lineSpacingExtra="-2dp" android:textColor="#F8FAFC" android:textSize="22sp" />
-                    <TextView android:id="@+id/keyHash" android:layout_width="0dp" android:layout_height="62dp" android:layout_columnWeight="1" android:layout_margin="5dp" android:gravity="center" android:text="＃" android:textColor="#F8FAFC" android:textSize="24sp" />
-                </GridLayout>
-
-                <!-- Bottom Action Row: Check ID (Left) | Circular Vector Call Button (Center) | Backspace (Right) -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="72dp"
-                    android:orientation="horizontal"
-                    android:gravity="center">
-
-                    <TextView
-                        android:id="@+id/btnQuickLookup"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:gravity="center"
-                        android:text="ID"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        android:textColor="#A8C7FA" />
-
-                    <View
-                        android:layout_width="36dp"
-                        android:layout_height="1dp" />
-
-                    <ImageView
-                        android:id="@+id/btnMakeCall"
-                        android:layout_width="68dp"
-                        android:layout_height="68dp"
-                        android:padding="19dp"
-                        android:src="@drawable/ic_call_answer"
-                        android:contentDescription="Place Call" />
-
-                    <View
-                        android:layout_width="36dp"
-                        android:layout_height="1dp" />
-
-                    <TextView
-                        android:id="@+id/btnBackspace"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:gravity="center"
-                        android:text="⌫"
-                        android:textColor="#94A3B8"
-                        android:textSize="22sp" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- TAB VIEW C: SCAMGUARD SHIELD HUB (Tab 4) -->
-            <LinearLayout
-                android:id="@+id/layoutShieldContainer"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="8dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="ScamGuard Caller ID &amp; Blocklist"
-                    android:textColor="#F8FAFC"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="Crowdsourced spam identification and call blocking"
-                    android:textColor="#8E9BAE"
-                    android:textSize="12.5sp" />
-
-                <TextView
-                    android:id="@+id/tvShieldLookupResult"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:padding="16dp"
-                    android:text="Use the top search pill to lookup any phone number, or tap any number below to inspect or unblock."
-                    android:textColor="#E2E8F0"
-                    android:textSize="13.5sp" />
-
-                <TextView
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnOpenReportDialog"
+                    style="@style/Widget.Material3.Button"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="12dp"
-                    android:gravity="center"
-                    android:text="Report &amp; Tag a Scam Number"
-                    android:textColor="#FFFFFF"
-                    android:textSize="14.5sp"
-                    android:textStyle="bold" />
+                    android:layout_height="46dp"
+                    android:layout_marginTop="10dp"
+                    android:text="Report &amp; Block a Scam Number"
+                    android:textColor="@color/sg_white"
+                    android:textSize="14sp"
+                    app:backgroundTint="?attr/sgCallReject"
+                    app:cornerRadius="14dp"
+                    app:icon="@drawable/ic_flag"
+                    app:iconGravity="textStart"
+                    app:iconSize="18dp"
+                    app:iconTint="@color/sg_white" />
 
                 <TextView
+                    android:id="@+id/tvShieldListHeader"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="14dp"
                     android:layout_marginBottom="6dp"
-                    android:text="COMMUNITY FLAGGED &amp; BLOCKED NUMBERS"
-                    android:letterSpacing="0.06"
-                    android:textColor="#8E9BAE"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.02"
+                    android:text="Flagged &amp; Blocked Numbers"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="12sp" />
 
-                <ListView
-                    android:id="@+id/listShieldDatabase"
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvShieldDatabase"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="6dp" />
+                    android:clipToPadding="false"
+                    android:paddingBottom="16dp" />
             </LinearLayout>
 
-            <!-- ========================================================= -->
-            <!-- TAB VIEW D: LIVE CALL TRANSCRIPTER CONSOLE (NEW TAB 5)    -->
-            <!-- ========================================================= -->
+            <!-- SUB-VIEW B: LIVE TRANSCRIBER -->
             <LinearLayout
-                android:id="@+id/layoutTranscripterContainer"
+                android:id="@+id/layoutTranscriberSubView"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
                 android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="8dp"
                 android:visibility="gone">
 
                 <!-- Header Row -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -563,384 +809,652 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Live Call Transcripter"
-                            android:textColor="#F8FAFC"
-                            android:textSize="18.5sp"
-                            android:textStyle="bold" />
+                            android:fontFamily="sans-serif-medium"
+                            android:text="Live Transcriber"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="17sp" />
 
                         <TextView
                             android:id="@+id/tvTranscripterCallState"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="⚪ Standby • Starts automatically on incoming call answer"
-                            android:textColor="#38BDF8"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
+                            android:text="Standby • Starts automatically on active call"
+                            android:textColor="?attr/colorPrimary"
+                            android:textSize="12sp" />
                     </LinearLayout>
 
-                    <TextView
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnClearTranscripts"
+                        style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="32dp"
-                        android:gravity="center"
-                        android:paddingHorizontal="12dp"
+                        android:layout_height="34dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="10dp"
                         android:text="Clear"
-                        android:textColor="#94A3B8"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="12.5sp"
+                        app:icon="@drawable/ic_delete"
+                        app:iconSize="16dp"
+                        app:iconTint="?attr/colorOnSurfaceVariant" />
                 </LinearLayout>
 
-                <!-- ScamGuard Offline ASR Diagnostics & Mic Self-Test Card -->
-                <LinearLayout
+                <!-- ASR Diagnostics & Mic Self-Test Card -->
+                <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardAsrDiagnostics"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="vertical"
-                    android:padding="12dp">
+                    android:layout_marginTop="8dp"
+                    app:cardBackgroundColor="?attr/sgSurfaceCard"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="?attr/colorOutlineVariant"
+                    app:strokeWidth="1dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:orientation="vertical"
+                        android:padding="12dp">
 
-                        <TextView
-                            android:layout_width="0dp"
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Sherpa-ONNX ASR Diagnostics"
-                            android:textColor="#F8FAFC"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                        <TextView
-                            android:id="@+id/tvShizukuStatus"
-                            android:layout_width="wrap_content"
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="On-Device ASR Diagnostics"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="13.5sp" />
+
+                            <TextView
+                                android:id="@+id/tvShizukuStatus"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="4dp"
+                                android:text="Shizuku: Off"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:paddingHorizontal="8dp"
-                            android:paddingVertical="3dp"
-                            android:text="Shizuku: Not Running"
-                            android:textColor="#FDE047"
-                            android:textSize="10.5sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
+                            android:layout_marginTop="10dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnRequestShizukuPermission"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="0dp"
+                                android:layout_height="38dp"
+                                android:layout_weight="1"
+                                android:layout_marginEnd="6dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:text="Grant Shizuku"
+                                android:textColor="?attr/colorOnPrimaryContainer"
+                                android:textSize="12sp"
+                                android:visibility="gone"
+                                app:backgroundTint="?attr/colorPrimaryContainer"
+                                app:cornerRadius="12dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnToggleAsrSelfTest"
+                                style="@style/Widget.Material3.Button"
+                                android:layout_width="0dp"
+                                android:layout_height="38dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:text="Start Mic Test"
+                                android:textColor="?attr/colorOnPrimary"
+                                android:textSize="12.5sp"
+                                app:backgroundTint="?attr/colorPrimary"
+                                app:cornerRadius="12dp"
+                                app:icon="@drawable/ic_mic"
+                                app:iconGravity="textStart"
+                                app:iconSize="16dp"
+                                app:iconTint="?attr/colorOnPrimary" />
+                        </LinearLayout>
 
                         <TextView
-                            android:id="@+id/btnRequestShizukuPermission"
-                            android:layout_width="0dp"
-                            android:layout_height="34dp"
-                            android:layout_weight="1"
-                            android:layout_marginEnd="6dp"
-                            android:gravity="center"
-                            android:paddingHorizontal="10dp"
-                            android:text="Grant Shizuku"
-                            android:textColor="#FFFFFF"
-                            android:textSize="11.5sp"
-                            android:textStyle="bold"
-                            android:visibility="gone" />
+                            android:id="@+id/tvAsrSelfTestStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Idle • Ready to test offline Sherpa-ONNX Conformer ASR"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="11.5sp" />
 
                         <TextView
-                            android:id="@+id/btnToggleAsrSelfTest"
-                            android:layout_width="0dp"
-                            android:layout_height="34dp"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:paddingHorizontal="10dp"
-                            android:text="Start ASR Mic Test"
-                            android:textColor="#0B0F17"
-                            android:textSize="11.5sp"
-                            android:textStyle="bold" />
+                            android:id="@+id/tvAsrSelfTestTranscript"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:ellipsize="start"
+                            android:maxLines="3"
+                            android:text="Tap Start Mic Test to verify offline transcription."
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="12.5sp" />
                     </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
-                    <TextView
-                        android:id="@+id/tvAsrSelfTestStatus"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Status: Idle • Ready to test offline Zipformer 20M"
-                        android:textColor="#94A3B8"
-                        android:textSize="11sp" />
-
-                    <TextView
-                        android:id="@+id/tvAsrSelfTestTranscript"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:maxLines="3"
-                        android:ellipsize="start"
-                        android:text="Tap Start ASR Mic Test and speak English to verify offline transcription."
-                        android:textColor="#E2E8F0"
-                        android:textSize="12.5sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <!-- Filter & Language Control Bar -->
+                <!-- Manual Off-Call Language + Auto Call Pair Row -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
 
-                    <TextView
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnTranscripterLang"
+                        style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="0dp"
-                        android:layout_height="34dp"
+                        android:layout_height="38dp"
                         android:layout_weight="1"
                         android:layout_marginEnd="6dp"
-                        android:gravity="center"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:ellipsize="end"
+                        android:singleLine="true"
                         android:paddingHorizontal="10dp"
-                        android:text="🌐 Lang: English (en-IN) ▾"
-                        android:textColor="#A8C7FA"
+                        android:text="English"
+                        android:textColor="?attr/colorOnPrimaryContainer"
                         android:textSize="12sp"
-                        android:textStyle="bold" />
+                        app:backgroundTint="?attr/colorPrimaryContainer"
+                        app:cornerRadius="12dp"
+                        app:icon="@drawable/ic_language"
+                        app:iconSize="16dp"
+                        app:iconTint="?attr/colorOnPrimaryContainer" />
 
-                    <TextView
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnTranscripterMode"
+                        style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="0dp"
-                        android:layout_height="34dp"
+                        android:layout_height="38dp"
                         android:layout_weight="1"
                         android:layout_marginStart="6dp"
-                        android:gravity="center"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:ellipsize="end"
+                        android:singleLine="true"
                         android:paddingHorizontal="10dp"
-                        android:text="🎯 Caller-Only Gate: ON"
-                        android:textColor="#4ADE80"
+                        android:text="Auto Pair LID"
+                        android:textColor="?attr/sgOnSuccessContainer"
                         android:textSize="12sp"
-                        android:textStyle="bold" />
+                        app:backgroundTint="?attr/sgSuccessContainer"
+                        app:cornerRadius="12dp"
+                        app:icon="@drawable/ic_refresh"
+                        app:iconSize="16dp"
+                        app:iconTint="?attr/sgOnSuccessContainer" />
                 </LinearLayout>
 
-                <!-- Zero-Latency (<100ms) Live Incoming Caller Streaming Box -->
-                <LinearLayout
+                <!-- Live Incoming Caller Stream Card -->
+                <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardLiveStreamingBubble"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="vertical"
-                    android:padding="14dp">
+                    android:layout_marginTop="8dp"
+                    app:cardBackgroundColor="?attr/colorSurfaceContainer"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="?attr/colorPrimary"
+                    app:strokeWidth="1dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fontFamily="sans-serif-medium"
+                                android:letterSpacing="0.03"
+                                android:text="LIVE CALLER STREAM"
+                                android:textColor="?attr/colorPrimary"
+                                android:textSize="11sp" />
+
+                            <TextView
+                                android:id="@+id/tvVoiceGateBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="Offline ASR"
+                                android:textColor="?attr/sgSuccess"
+                                android:textSize="11sp" />
+                        </LinearLayout>
 
                         <TextView
-                            android:layout_width="0dp"
+                            android:id="@+id/tvLivePartialStream"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="⚡ INCOMING CALLER LIVE STREAM (&lt;100ms)"
-                            android:letterSpacing="0.05"
-                            android:textColor="#60A5FA"
-                            android:textSize="10.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvVoiceGateBadge"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:text="Your Mic Ignored ✓"
-                            android:textColor="#86EFAC"
-                            android:textSize="10.5sp"
-                            android:textStyle="bold" />
+                            android:layout_marginTop="6dp"
+                            android:minLines="2"
+                            android:text="Listening for incoming caller speech…"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="15sp" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvLivePartialStream"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:minLines="2"
-                        android:text="Listening for incoming caller's voice..."
-                        android:textColor="#F8FAFC"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:layout_marginBottom="6dp"
-                    android:text="INCOMING CALLER TRANSCRIPT LOG"
-                    android:letterSpacing="0.06"
-                    android:textColor="#8E9BAE"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.02"
+                    android:text="Transcript Log"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="12sp" />
 
-                <ListView
-                    android:id="@+id/listTranscripterLines"
+                <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="8dp"
-                    android:clipToPadding="false"
-                    android:paddingBottom="12dp" />
-            </LinearLayout>
+                    android:layout_weight="1">
 
-        </FrameLayout>
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvTranscripts"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:paddingBottom="16dp" />
 
-        <!-- ========================================================= -->
-        <!-- 3. Material 3 Bottom Navigation Bar (5 Tabs)              -->
-        <!-- Keypad | Recents | Contacts | Scam ID | Transcripter      -->
-        <!-- ========================================================= -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="68dp"
-            android:background="#111726"
-            android:orientation="horizontal"
-            android:weightSum="5"
-            android:paddingHorizontal="4dp"
-            android:gravity="center_vertical">
-
-            <!-- Tab 1: Keypad -->
-            <LinearLayout
-                android:id="@+id/navTabKeypad"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/pillTabKeypad"
-                    android:layout_width="48dp"
-                    android:layout_height="28dp"
-                    android:gravity="center"
-                    android:text="🔢"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tvTabKeypad"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="Keypad"
-                    android:textColor="#F8FAFC"
-                    android:textSize="10.5sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Tab 2: Recents -->
-            <LinearLayout
-                android:id="@+id/navTabRecents"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/pillTabRecents"
-                    android:layout_width="48dp"
-                    android:layout_height="28dp"
-                    android:gravity="center"
-                    android:text="🕒"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tvTabRecents"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="Recents"
-                    android:textColor="#8E9BAE"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-
-            <!-- Tab 3: Contacts -->
-            <LinearLayout
-                android:id="@+id/navTabContacts"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/pillTabContacts"
-                    android:layout_width="48dp"
-                    android:layout_height="28dp"
-                    android:gravity="center"
-                    android:text="👤"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tvTabContacts"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="Contacts"
-                    android:textColor="#8E9BAE"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-
-            <!-- Tab 4: Scam ID -->
-            <LinearLayout
-                android:id="@+id/navTabShield"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/pillTabShield"
-                    android:layout_width="48dp"
-                    android:layout_height="28dp"
-                    android:gravity="center"
-                    android:text="🛡️"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tvTabShield"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="Scam ID"
-                    android:textColor="#8E9BAE"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-
-            <!-- Tab 5: Transcripter (Right after Scam ID) -->
-            <LinearLayout
-                android:id="@+id/navTabTranscripter"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/pillTabTranscripter"
-                    android:layout_width="48dp"
-                    android:layout_height="28dp"
-                    android:gravity="center"
-                    android:text="📝"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tvTabTranscripter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:singleLine="true"
-                    android:text="Transcripter"
-                    android:textColor="#8E9BAE"
-                    android:textSize="10.5sp" />
+                    <TextView
+                        android:id="@+id/tvTranscriptsEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:padding="20dp"
+                        android:text="No finalized utterances yet."
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="13sp"
+                        android:visibility="visible" />
+                </FrameLayout>
             </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
 
+        <!-- ======================================================= -->
+        <!-- DESTINATION 4: T9 KEYPAD                                -->
+        <!-- ======================================================= -->
+        <LinearLayout
+            android:id="@+id/layoutKeypadContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="bottom"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingBottom="12dp"
+            android:visibility="gone">
 
-</FrameLayout>
+            <!-- T9 Live Match Suggestions Strip -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvT9Matches"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:clipToPadding="false"
+                android:visibility="gone" />
+
+            <!-- Caller ID / Match Preview Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardCallerIdPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                app:cardBackgroundColor="?attr/colorSurfaceContainer"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="10dp">
+
+                    <ImageView
+                        android:id="@+id/ivMatchedStatusIcon"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="8dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_shield_check"
+                        app:tint="?attr/colorPrimary" />
+
+                    <TextView
+                        android:id="@+id/tvMatchedContact"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:singleLine="true"
+                        android:text="Enter a number to call or inspect Caller ID"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAddDialedToContact"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="8dp"
+                        android:text="Save"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="12.5sp"
+                        android:visibility="gone"
+                        app:icon="@drawable/ic_person_add"
+                        app:iconSize="16dp"
+                        app:iconTint="?attr/colorPrimary" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Dialed Number Display (tap to copy / long-press to paste) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="62dp"
+                android:layout_marginBottom="8dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvDialedNumber"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:autoSizeMaxTextSize="36sp"
+                    android:autoSizeMinTextSize="20sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="36sp" />
+            </LinearLayout>
+
+            <!-- 4x3 Tactile Material 3 Keypad -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:orientation="vertical">
+
+                <!-- Row 1 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="66dp"
+                    android:layout_marginBottom="8dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/key1"
+                        style="@style/Widget.Scamguard.KeypadKey"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:includeFontPadding="false"
+                            android:text="1"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="26sp" />
+
+                        <ImageView
+                            android:layout_width="16dp"
+                            android:layout_height="12dp"
+                            android:layout_marginTop="2dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_voicemail"
+                            app:tint="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/key2"
+                        style="@style/Widget.Scamguard.KeypadKey"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginHorizontal="6dp"
+                        android:layout_weight="1">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="2" android:textColor="?attr/colorOnSurface" android:textSize="26sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="ABC" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/key3"
+                        style="@style/Widget.Scamguard.KeypadKey"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="3" android:textColor="?attr/colorOnSurface" android:textSize="26sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="DEF" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="10.5sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Row 2 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="66dp"
+                    android:layout_marginBottom="8dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/key4"
+                        style="@style/Widget.Scamguard.KeypadKey"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="4" android:textColor="?attr/colorOnSurface" android:textSize="26sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="GHI" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/key5"
+                        style="@style/Widget.Scamguard.KeypadKey"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginHorizontal="6dp"
+                        android:layout_weight="1">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="5" android:textColor="?attr/colorOnSurface" android:textSize="26sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="JKL" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/key6"
+                        style="@style/Widget.Scamguard.KeypadKey"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="6" android:textColor="?attr/colorOnSurface" android:textSize="26sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="MNO" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="10.5sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Row 3 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="66dp"
+                    android:layout_marginBottom="8dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/key7"
+                        style="@style/Widget.Scamguard.KeypadKey"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="7" android:textColor="?attr/colorOnSurface" android:textSize="26sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="PQRS" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/key8"
+                        style="@style/Widget.Scamguard.KeypadKey"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginHorizontal="6dp"
+                        android:layout_weight="1">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="8" android:textColor="?attr/colorOnSurface" android:textSize="26sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="TUV" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/key9"
+                        style="@style/Widget.Scamguard.KeypadKey"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="9" android:textColor="?attr/colorOnSurface" android:textSize="26sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="WXYZ" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="10.5sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Row 4 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="66dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/keyStar"
+                        style="@style/Widget.Scamguard.KeypadKey"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="*" android:textColor="?attr/colorOnSurface" android:textSize="30sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/key0"
+                        style="@style/Widget.Scamguard.KeypadKey"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginHorizontal="6dp"
+                        android:layout_weight="1">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="0" android:textColor="?attr/colorOnSurface" android:textSize="26sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="+" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/keyHash"
+                        style="@style/Widget.Scamguard.KeypadKey"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="#" android:textColor="?attr/colorOnSurface" android:textSize="26sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Bottom Keypad Action Row: Lookup | Emerald-Teal Call | Backspace -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="72dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/btnQuickLookup"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:contentDescription="Inspect caller ID"
+                    android:padding="16dp"
+                    android:src="@drawable/ic_shield_check"
+                    app:tint="?attr/colorPrimary" />
+
+                <View
+                    android:layout_width="32dp"
+                    android:layout_height="1dp" />
+
+                <ImageButton
+                    android:id="@+id/btnMakeCall"
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:contentDescription="Place call"
+                    android:padding="20dp"
+                    android:src="@drawable/ic_call"
+                    app:tint="@color/sg_white" />
+
+                <View
+                    android:layout_width="32dp"
+                    android:layout_height="1dp" />
+
+                <ImageButton
+                    android:id="@+id/btnBackspace"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:contentDescription="Backspace"
+                    android:padding="16dp"
+                    android:src="@drawable/ic_backspace"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Hairline divider above Bottom Navigation -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/colorOutlineVariant" />
+
+    <!-- Clean 4-Destination Material 3 Navigation Bar -->
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/sgNavBar"
+        app:elevation="0dp"
+        app:itemActiveIndicatorStyle="@style/Widget.Scamguard.BottomNav.ActiveIndicator"
+        app:itemIconTint="@color/selector_nav_item"
+        app:itemTextColor="@color/selector_nav_item"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_nav_menu" />
+
+</LinearLayout>

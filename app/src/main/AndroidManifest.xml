@@ -25,6 +25,7 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <application
+        android:name=".ScamGuardApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -79,6 +80,7 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:inheritShowWhenLocked="false"
+            android:theme="@style/Theme.Scamguard.InCall"
             android:directBootAware="true" />
 
         <!-- 3. ScamGuardInCallService Registration -->

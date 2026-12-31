@@ -1,3 +1,10 @@
 <resources>
-    <string name="app_name">Scamguard</string>
+    <string name="app_name">ScamGuard</string>
+    <string name="nav_recents">Recents</string>
+    <string name="nav_contacts">Contacts</string>
+    <string name="nav_scamguard">ScamGuard</string>
+    <string name="nav_keypad">Keypad</string>
+    <string name="search_hint">Search contacts, numbers &amp; scam ID…</string>
+    <string name="tab_scam_id">Scam ID</string>
+    <string name="tab_live_transcriber">Live Transcriber</string>
 </resources>

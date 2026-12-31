@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="sgSurfaceCard" format="color" />
+    <attr name="sgOnSurfaceMuted" format="color" />
+    <attr name="sgSuccess" format="color" />
+    <attr name="sgOnSuccess" format="color" />
+    <attr name="sgSuccessContainer" format="color" />
+    <attr name="sgOnSuccessContainer" format="color" />
+    <attr name="sgWarning" format="color" />
+    <attr name="sgWarningAccent" format="color" />
+    <attr name="sgWarningContainer" format="color" />
+    <attr name="sgOnWarningContainer" format="color" />
+    <attr name="sgCallAccept" format="color" />
+    <attr name="sgCallReject" format="color" />
+    <attr name="sgNavBar" format="color" />
+    <attr name="sgRipple" format="color" />
+    <attr name="sgRippleOnFilled" format="color" />
+    <attr name="sgAvatarDefaultBg" format="color" />
+    <attr name="sgAvatarDefaultFg" format="color" />
+    <attr name="sgFavoriteStar" format="color" />
+</resources>

@@ -488,26 +488,30 @@ class InCallActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 AsrSessionManager.state.collect { asrState ->
                     val b = _binding ?: return@collect
-                    val tierLabel = asrState.activeTier?.displayLabel ?: "Idle"
+                    val shortTierLabel = when (asrState.activeTier) {
+                        com.example.scamguard.asr.CaptureTier.SHIZUKU_DOWNLINK -> "Downlink"
+                        com.example.scamguard.asr.CaptureTier.ACCESSIBILITY_RECOG -> "Voice"
+                        com.example.scamguard.asr.CaptureTier.STANDARD_SPEAKER_MIC -> "Mic"
+                        null -> "Idle"
+                    }
                     val langSuffix = when {
                         asrState.isDetectingLanguage -> " • Detecting…"
                         asrState.activeLanguageLabel.isNotBlank() -> " • ${asrState.activeLanguageLabel}"
                         else -> ""
                     }
                     b.tvAsrTierBadge.text = if (asrState.isRunning) {
-                        "ASR: $tierLabel$langSuffix"
+                        "$shortTierLabel$langSuffix"
                     } else {
                         "ASR: Idle"
                     }
                     b.btnAsrRedetectLang.isVisible =
                         asrState.isRunning && asrState.isAutoLanguageMode && !asrState.isDetectingLanguage
 
-                    val srcText = asrState.audioSourceLabel.ifBlank { tierLabel }
                     b.tvAsrStatusHint.text = if (asrState.isRunning) {
                         if (asrState.isDetectingLanguage) {
-                            "Detecting caller language…"
+                            "LID…"
                         } else {
-                            "$srcText • RMS ${String.format(Locale.US, "%.3f", asrState.audioLevelRms)}"
+                            "RMS ${String.format(Locale.US, "%.3f", asrState.audioLevelRms)}"
                         }
                     } else {
                         asrState.statusMessage

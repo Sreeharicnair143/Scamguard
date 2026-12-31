@@ -282,6 +282,7 @@
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:fontFeatureSettings="tnum"
                         android:gravity="end"
                         android:singleLine="true"
                         android:text="Auto EN/ML/HI"
